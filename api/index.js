@@ -15,10 +15,19 @@ async function login(req,res,b){const email=text(b.email,254).toLowerCase();cons
 async function handler(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
  try{
- if(req.method!=='POST'){if(req.method==='GET'){try{await db().query('SELECT 1 FROM institutions LIMIT 1');return res.status(200).json({service:'EdUTEND',database:'ready'})}catch{return res.status(503).json({service:'EdUTEND',database:'not configured or unavailable'})}}fail(405,'Method not allowed')}
+ if(req.method!=='POST'){if(req.method==='GET'){try{await db().query('SELECT 1 FROM institutions LIMIT 1');const exists=(await db().query('SELECT 1 FROM users LIMIT 1')).rowCount;return res.status(200).json({service:'EdUTEND',database:'ready',setupAvailable:!exists&&Boolean(process.env.EDUTEND_SETUP_HASH)})}catch{return res.status(503).json({service:'EdUTEND',database:'not configured or unavailable'})}}fail(405,'Method not allowed')}
  const origin=req.headers.origin;const host=req.headers.host;if(!origin||origin!=='https://'+host)fail(403,'Invalid request origin');
  if(!(req.headers['content-type']||'').startsWith('application/json'))fail(415,'JSON required');
  const b=typeof req.body==='string'?JSON.parse(req.body):req.body;if(!b||typeof b!=='object'||JSON.stringify(b).length>30000)fail(400,'Invalid request');
+ if(b.action==='setup'){
+ const h=process.env.EDUTEND_SETUP_HASH;
+ if(!h||typeof b.setup_code!=='string'||b.setup_code.length>128||!s.equal(s.digest(b.setup_code),h))fail(403,'Invalid setup code');
+ const email=text(b.email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Invalid email');
+ if(!s.passwordValid(b.password))fail(400,'Password must contain 12–128 characters');
+ const password=await s.hashPassword(b.password);
+ await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(61402965)');if((await c.query('SELECT 1 FROM users LIMIT 1')).rowCount||(await c.query('SELECT 1 FROM institutions LIMIT 1')).rowCount)fail(409,'Initial setup is already complete');const i=await one(c,'INSERT INTO institutions(name) VALUES($1) RETURNING id',[text(b.institution)]);const u=await one(c,"INSERT INTO users(institution_id,email,name,role,password_hash,must_change) VALUES($1,$2,$3,'admin',$4,false) RETURNING id,institution_id",[i.id,email,text(b.name,120),password]);await audit(c,u,'institution.setup',{});});
+ return res.status(200).json(await login(req,res,{email,password:b.password}));
+ }
  if(b.action==='login')return res.status(200).json(await login(req,res,b));
  const key=sessionKey(req);if(!key)fail(401,'Sign in required');
  const c=db();const u=(await c.query('SELECT u.*,i.name institution FROM users u JOIN auth_sessions a ON a.user_id=u.id JOIN institutions i ON i.id=u.institution_id WHERE a.token_hash=$1 AND a.expires_at>now() AND u.active',[key])).rows[0];if(!u)fail(401,'Session expired');

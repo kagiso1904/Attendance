@@ -1,0 +1,15 @@
+const fs=require('node:fs');const {db}=require('../lib/db');const s=require('../lib/security');const assert=require('node:assert/strict');
+const expected=['institutions','users','login_limits','auth_sessions','modules','enrolments','class_sessions','attendance','absence_requests','audit_logs'];
+(async()=>{const pool=db();const current=(await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")).rows.map(r=>r.table_name);
+if(current.some(t=>!expected.includes(t)))throw Error('Unexpected tables in target database; refusing migration');
+await pool.query(fs.readFileSync('db/schema.sql','utf8'));
+const tables=(await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")).rows.map(r=>r.table_name);
+assert(expected.every(t=>tables.includes(t)));
+console.log('EdUTEND schema verified: '+expected.length+' tables');
+const c=await pool.connect();try{await c.query('BEGIN');const one=async(q,p)=>(await c.query(q,p)).rows[0];const i=await one("INSERT INTO institutions(name) VALUES('Integration test') RETURNING id");const h=await s.hashPassword(s.random());
+const user=async(role)=>one("INSERT INTO users(institution_id,email,name,role,password_hash,must_change) VALUES($1,$2,$3,$4,$5,false) RETURNING id",[i.id,s.random()+'@example.invalid',role,role,h]);const a=await user('admin'),l=await user('lecturer'),st=await user('student');
+const m=await one("INSERT INTO modules(institution_id,code,title,department,term,lecturer_id) VALUES($1,'TEST','Test module','Test','Test',$2) RETURNING id",[i.id,l.id]);
+await c.query('INSERT INTO enrolments VALUES($1,$2)',[m.id,st.id]);const secret=s.random();const cls=await one("INSERT INTO class_sessions(module_id,label,ends_at,late_after,secret) VALUES($1,'Test',now()+$2*interval '1 minute',now()+$3*interval '1 minute',$4) RETURNING id",[m.id,15,5,secret]);
+const token=s.qrToken(cls.id,secret);assert(s.verifyQR(token,cls.id,secret));const ins=await c.query("INSERT INTO attendance(session_id,student_id,status) VALUES($1,$2,'present') ON CONFLICT DO NOTHING RETURNING status",[cls.id,st.id]);assert.equal(ins.rowCount,1);const dup=await c.query("INSERT INTO attendance(session_id,student_id,status) VALUES($1,$2,'present') ON CONFLICT DO NOTHING RETURNING status",[cls.id,st.id]);assert.equal(dup.rowCount,0);
+await c.query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[s.digest(s.random()),st.id]);await c.query("INSERT INTO audit_logs(institution_id,actor_id,action,details) VALUES($1,$2,'integration.test','{}')",[i.id,a.id]);await c.query("INSERT INTO absence_requests(session_id,student_id,reason) VALUES($1,$2,'Test')",[cls.id,st.id]);console.log('Database integration verified: roles, module enrolment, session, QR, duplicate prevention, auth session, absence and audit; test rows rolled back');}finally{await c.query('ROLLBACK');c.release()}
+})().catch(e=>{console.error('EdUTEND database verification failed:',e.code||e.name);process.exitCode=1}).finally(()=>{if(process.env.DATABASE_URL)return db().end()});
