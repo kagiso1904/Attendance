@@ -1,0 +1,16 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS institutions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text NOT NULL CHECK(length(name) BETWEEN 2 AND 150));
+CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),institution_id uuid NOT NULL REFERENCES institutions(id),email text UNIQUE NOT NULL CHECK(email=lower(email)),name text NOT NULL,role text NOT NULL CHECK(role IN ('admin','lecturer','student')),password_hash text NOT NULL,must_change boolean NOT NULL DEFAULT true,active boolean NOT NULL DEFAULT true,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS login_limits(key text PRIMARY KEY,attempts int NOT NULL,until_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_sessions(token_hash text PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS modules(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),institution_id uuid NOT NULL REFERENCES institutions(id),code text NOT NULL,title text NOT NULL,department text NOT NULL,term text NOT NULL,lecturer_id uuid NOT NULL REFERENCES users(id),UNIQUE(institution_id,code,term));
+CREATE TABLE IF NOT EXISTS enrolments(module_id uuid REFERENCES modules(id),student_id uuid REFERENCES users(id),PRIMARY KEY(module_id,student_id));
+CREATE TABLE IF NOT EXISTS class_sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),module_id uuid NOT NULL REFERENCES modules(id),label text NOT NULL,starts_at timestamptz NOT NULL DEFAULT now(),ends_at timestamptz NOT NULL,closed_at timestamptz,secret text NOT NULL,late_after timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS attendance(session_id uuid REFERENCES class_sessions(id),student_id uuid REFERENCES users(id),status text NOT NULL CHECK(status IN ('present','late','absent','excused')),recorded_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(session_id,student_id));
+CREATE TABLE IF NOT EXISTS absence_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),session_id uuid NOT NULL REFERENCES class_sessions(id),student_id uuid NOT NULL REFERENCES users(id),reason text NOT NULL,status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(session_id,student_id));
+CREATE TABLE IF NOT EXISTS audit_logs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,institution_id uuid NOT NULL REFERENCES institutions(id),actor_id uuid NOT NULL REFERENCES users(id),action text NOT NULL,details jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS sessions_module_idx ON class_sessions(module_id,starts_at);
+CREATE INDEX IF NOT EXISTS enrolments_student_idx ON enrolments(student_id);
+CREATE INDEX IF NOT EXISTS auth_expiry_idx ON auth_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS audit_institution_idx ON audit_logs(institution_id,created_at);
+COMMIT;

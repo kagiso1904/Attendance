@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict'),s=require('../lib/security');
+test('passwords are salted and verified',async()=>{const p='A long test password 123';const a=await s.hashPassword(p),b=await s.hashPassword(p);assert.notEqual(a,b);assert(await s.checkPassword(p,a));assert.equal(await s.checkPassword('wrong',a),false)});
+test('short passwords rejected',async()=>{await assert.rejects(s.hashPassword('short'))});
+test('rotating QR rejects forged, old, wrong-session tokens',()=>{const id='f1000000-0000-0000-0000-000000000001',secret=s.random(),now=120000;const t=s.qrToken(id,secret,now);assert(s.verifyQR(t,id,secret,now+20000));assert(s.verifyQR(t,id,secret,now+30000));assert(!s.verifyQR(t,id,secret,now+60000));assert(!s.verifyQR(t+'x',id,secret,now));assert(!s.verifyQR(t,'different',secret,now));assert(!s.verifyQR(t,id,s.random(),now))});
+test('opaque tokens and UUID validation',()=>{assert.notEqual(s.random(),s.random());assert.equal(s.digest('x').length,64);assert(s.uuid('f1000000-0000-0000-0000-000000000001'));assert(!s.uuid('1 OR 1=1'))});
