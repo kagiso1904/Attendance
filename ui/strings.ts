@@ -1,12 +1,10 @@
-export const phrases = `Sign in|Ngena|Ngena|Kena|Meld aan
-University email|I-imeyili yasenyuvesi|I-imeyili yaseyunivesithi|Imeile ea univesithi|Universiteitse-pos
+export const phrases = `Sign in|Ngena ku-EdUTEND|Ngena kwi-EdUTEND|Kena ho EdUTEND|Meld aan
+University email|Ikheli le-imeyili lasenyuvesi|Idilesi ye-imeyile yaseyunivesithi|Aterese ea imeile ea univesithi|Universiteit se e-posadres
 Password|Iphasiwedi|Igama lokugqitha|Phasewete|Wagwoord
-Show|Veza|Bonisa|Bontša|Wys
-Hide|Fihla|Fihla|Pata|Verberg
-Sign out|Phuma|Phuma|Tsoa|Meld af
+Sign out|Phuma ku-EdUTEND|Phuma kwi-EdUTEND|Tsoa ho EdUTEND|Meld af
 Overview|Isifinyezo|Isishwankathelo|Kakaretso|Oorsig
 Attendance|Ukuba khona|Ukubakho|Boteng|Bywoning
-Timetable|Uhlelo lwezikhathi|Ithayimthebhile|Lenaneo la nako|Rooster
+Timetable|Uhlelo lwamakilasi|Isicwangciso samaxesha eeklasi|Lenaneo la litlelase|Klasrooster
 Requests|Izicelo|Izicelo|Likopo|Versoeke
 Inbox|Imilayezo|Imiyalezo|Melaetsa|Inkassie
 Student services|Izinsiza zabafundi|Iinkonzo zabafundi|Litšebeletso tsa baithuti|Studentedienste
@@ -63,7 +61,7 @@ P Present · L Late · A Absent · E Excused|P Ukhona · L Uphuzile · A Akekho 
 Academic diary · SAST|Idayari yezifundo · SAST|Idayari yezifundo · SAST|Bukana ea lithuto · SAST|Akademiese dagboek · SAST
 Review cases|Buyekeza izicelo|Phonononga izicelo|Hlahloba likopo|Hersien sake
 Open cases|Izicelo ezivuliwe|Izicelo ezivuliweyo|Likopo tse butsoeng|Oop sake
-Next steps overdue|Izinyathelo ezibambezelekile|Amanyathelo alibazisekileyo|Mehato e liehileng|Agterstallige stappe
+Next steps overdue|Izinyathelo ezilandelayo ezidlulelwe isikhathi|Amanyathelo alandelayo aphelelwe lixesha|Mehato e latelang e siiloeng ke nako|Agterstallige opvolgstappe
 Coming up|Okuzayo|Okuzayo|Tse tlang|Volgende
 South African Standard Time|Isikhathi saseNingizimu Afrika|Ixesha laseMzantsi Afrika|Nako ea Afrika Boroa|Suid-Afrikaanse Standaardtyd
 Open attendance session|Vula irejista yokuba khona|Vula irejista yobukho|Bula rejistara ea boteng|Open bywoningsessie
@@ -300,14 +298,14 @@ Data correction|Ukulungisa idatha|Ukulungisa idatha|Tokiso ea data|Dataregstelli
 Deletion request|Isicelo sokususa|Isicelo sokucima|Kopo ea ho hlakola|Uitwissingsversoek
 Submit to administration|Thumela kubaphathi|Thumela kubalawuli|Romela ho batsamaisi|Dien by administrasie in
 University services|Izinsiza zenyuvesi|Iinkonzo zeyunivesithi|Litšebeletso tsa univesithi|Universiteitsdienste
-Academic attendance portal|Iphothali yokuba khona ezifundweni|Iphothali yobukho ezifundweni|Porothale ea boteng lithutong|Akademiese bywoningsportaal
-Access your class timetable, attendance records and absence requests in one place.|Thola uhlelo, amarekhodi okuba khona nezicelo zokungabikho ndawonye.|Fumana ithayimthebhile, iirekhodi zobukho nezicelo zokungabikho ndawonye.|Fumana lenaneo, lirekoto tsa boteng le likopo tsa ho ba sieo sebakeng se le seng.|Kry jou rooster, bywoningsrekords en afwesigheidsversoeke op een plek.
+Academic attendance portal|Iphothali yokubhalisa ubukhona ekilasini|Iphothali yokubhalisa ubukho eklasini|Leqephe la ngoliso ea boteng ka tlelaseng|Portaal vir klasbywoning
+Access your class timetable, attendance records and absence requests in one place.|Buka uhlelo lwamakilasi akho, amarekhodi obukhona nezicelo zokungabikho endaweni eyodwa.|Jonga isicwangciso samaxesha eeklasi zakho, iirekhodi zobukho nezicelo zokungabikho kwindawo enye.|Sheba lenaneo la litlelase tsa hao, lirekoto tsa boteng le likopo tsa ho ba sieo sebakeng se le seng.|Bekyk jou klasrooster, bywoningsrekords en aansoeke om afwesigheid op een plek.
 Institutional access|Ukungena esikhungweni|Ufikelelo lweziko|Phihlello ea setsi|Instellingstoegang
-Use the account issued by your university.|Sebenzisa i-akhawunti oyinikwe inyuvesi.|Sebenzisa iakhawunti oyinikwe yiyunivesithi.|Sebelisa ak'haonte eo u e filoeng ke univesithi.|Gebruik die rekening wat jou universiteit uitgereik het.
+Use the account issued by your university.|Sebenzisa i-akhawunti oyinikezwe yinyuvesi yakho.|Sebenzisa iakhawunti oyinikwe yiyunivesithi yakho.|Sebelisa ak’haonte eo u e filoeng ke univesithi ea hao.|Gebruik die rekening wat jou universiteit aan jou uitgereik het.
 University SSO · awaiting approval|I-SSO yenyuvesi · kulindwe imvume|I-SSO yeyunivesithi · kulindwe imvume|SSO ea univesithi · e emetse tumello|Universiteit-SSO · wag op goedkeuring
-Need help signing in?|Udinga usizo lokungena?|Ufuna uncedo lokungena?|U hloka thuso ho kena?|Hulp nodig om aan te meld?
-For a new account or a password reset, contact your university’s EdUTEND administrator. Use your full university email address.|Cela i-akhawunti entsha noma iphasiwedi kumlawuli we-EdUTEND enyuvesi. Sebenzisa ikheli lakho eligcwele lasenyuvesi.|Cela iakhawunti entsha okanye igama lokugqitha kumlawuli we-EdUTEND eyunivesithi. Sebenzisa idilesi yakho epheleleyo yaseyunivesithi.|Bakeng sa ak'haonte e ncha kapa phasewete, ikopanye le motsamaisi oa EdUTEND. Sebelisa aterese e felletseng ea imeile ea univesithi.|Kontak jou universiteit se EdUTEND-administrateur vir ’n nuwe rekening of wagwoordherstel. Gebruik jou volle universiteitse-posadres.
-View offline timetable|Buka uhlelo olugciniwe|Jonga ithayimthebhile egciniweyo|Sheba lenaneo le bolokiloeng|Bekyk vanlyn rooster
+Need help signing in?|Udinga usizo lokungena ku-EdUTEND?|Ufuna uncedo lokungena kwi-EdUTEND?|U hloka thuso ho kena ho EdUTEND?|Het jy hulp nodig om aan te meld?
+For a new account or a password reset, contact your university’s EdUTEND administrator. Use your full university email address.|Ukuze uthole i-akhawunti entsha noma usethe kabusha iphasiwedi, xhumana nomphathi we-EdUTEND enyuvesi yakho. Sebenzisa ikheli lakho le-imeyili lasenyuvesi eliphelele.|Ukuze ufumane iakhawunti entsha okanye usete ngokutsha igama lokugqitha, qhagamshelana nomlawuli we-EdUTEND kwiyunivesithi yakho. Sebenzisa idilesi yakho epheleleyo ye-imeyile yaseyunivesithi.|Ha u hloka ak’haonte e ncha kapa u batla ho seta phasewete bocha, ikopanye le motsamaisi oa EdUTEND univesithing ea hao. Sebelisa aterese ea hao e felletseng ea imeile ea univesithi.|Kontak jou universiteit se EdUTEND-administrateur om ’n rekening te kry of jou wagwoord te herstel. Gebruik jou volledige universiteitse-posadres.
+View offline timetable|Buka uhlelo lwamakilasi olugciniwe|Jonga isicwangciso samaxesha eeklasi esigciniweyo|Sheba lenaneo la litlelase le bolokiloeng|Bekyk gestoorde klasrooster
 Checking service…|Isevisi iyahlolwa…|Kuhlolwa inkonzo…|Ho hlahlojoa tšebeletso…|Diens word nagegaan…
 Attendance service online|Isevisi yokuba khona iyasebenza|Inkonzo yobukho iyasebenza|Tšebeletso ea boteng ea sebetsa|Bywoningsdiens aanlyn
 Service unavailable|Isevisi ayitholakali|Inkonzo ayifumaneki|Tšebeletso ha e fumanehe|Diens onbeskikbaar
@@ -479,7 +477,7 @@ Select page|Khetha ikhasi|Khetha iphepha|Khetha leqephe|Kies bladsy
 Discard unsaved changes?|Lahla izinguquko ezingagciniwe?|Lahla utshintsho olungagcinwanga?|Lahla liphetoho tse sa bolokoang?|Gooi ongestoorde wysigings weg?
 Your session expires in five minutes. Save your work.|Isikhathi sakho siphela ngemizuzu emihlanu. Gcina umsebenzi wakho.|Ixesha lakho liphela kwimizuzu emihlanu. Gcina umsebenzi wakho.|Nako e fela ka metsotso e mehlano. Boloka mosebetsi oa hao.|Jou sessie verval oor vyf minute. Stoor jou werk.
 Participation|Ukubamba iqhaza|Ukuthatha inxaxheba|Seabo|Deelname
-No timetable saved on this device.|Ayikho ithayimithebula egcinwe kule divayisi.|Akukho thayimthebhile igciniweyo kwesi sixhobo.|Ha ho lenaneo la litlelase le bolokiloeng sesebelisoeng sena.|Geen rooster op hierdie toestel gestoor nie.
+No timetable saved on this device.|Alukho uhlelo lwamakilasi olugcinwe kule divayisi.|Akukho sicwangciso samaxesha eeklasi sigcinwe kwesi sixhobo.|Ha ho lenaneo la litlelase le bolokiloeng sesebelisoeng sena.|Geen klasrooster is op hierdie toestel gestoor nie.
 Account settings|Izilungiselelo ze-akhawunti|Iisetingi zeakhawunti|Litlhophiso tsa akhaonto|Rekeninginstellings
 Attendance QR code|Ikhodi ye-QR yokuba khona|Ikhowudi ye-QR yokubakho|Khoutu ea QR ea ho ba teng|QR-kode vir bywoning
 Cancelled|Kukhanseliwe|Irhoxisiwe|E hlakotsoe|Gekanselleer
@@ -495,4 +493,49 @@ Review and submit|Buyekeza bese uthumela|Hlola uze ungenise|Hlahloba ebe u romel
 Submit or clear the saved class register first.|Thumela noma usule irejista yekilasi egciniwe kuqala.|Ngenisa okanye ucime irejista yeklasi egciniweyo kuqala.|Romela kapa u hlakole rejisetara e bolokiloeng ea tlelase pele.|Dien eers die gestoorde klasregister in of vee dit uit.
 Tutor sessions|Izikhathi zokufundiswa|Iiseshoni zomhlohli oncedisayo|Linako tsa thupelo|Tutorsessies
 Update|Buyekeza|Hlaziya|Nchafatsa|Werk by
-Next steps overdue|Izinyathelo ezilandelayo ezidlulelwe isikhathi|Amanyathelo alandelayo aphelelwe lixesha|Mehato e latelang e siiloeng ke nako|Agterstallige opvolgstappe`;
+Show password|Bonisa iphasiwedi|Bonisa igama lokugqitha|Bontša phasewete|Wys wagwoord
+Hide password|Fihla iphasiwedi|Fihla igama lokugqitha|Pata phasewete|Verberg wagwoord
+University sign-in could not be completed. Check your account with your administrator.|Awukwazanga ukungena nge-akhawunti yasenyuvesi. Xhumana nomphathi wakho.|Akukwazanga ukungenwa ngeakhawunti yaseyunivesithi. Qhagamshelana nomlawuli wakho.|U sitiloe ho kena ka ak’haonte ea univesithi. Ikopanye le motsamaisi oa hao.|Aanmelding met jou universiteitsrekening het misluk. Kontak jou administrateur.
+Camera unavailable|Ikhamera ayitholakali|Ikhamera ayifumaneki|Khamera ha e fumanehe|Kamera nie beskikbaar nie
+Start tutorial|Qala isifundo sokweseka|Qalisa isifundo soncediso|Qala thupelo|Begin tutoriaal
+Cancel this class|Khansela leli kilasi|Rhoxisa le klasi|Hlakola tlelase ena|Kanselleer hierdie klas
+Unassigned|Akukabelwa muntu|Akukabelwa mntu|Ha e so abeloe|Nie toegewys nie
+Staff|Abasebenzi|Abasebenzi|Basebetsi|Personeel
+Forest|Okuluhlaza kwehlathi|Uhlaza lwehlathi|Botala ba moru|Bosgroen
+Atlantic|Okuluhlaza kolwandle|Umbala wolwandle|Boputsoa ba leoatle|Seeblou
+Merlot|Umbala wewayini elibomvu|Umbala wewayini ebomvu|Bofubelu ba veine|Wynrooi
+Campus Wi-Fi|I-Wi-Fi yasekhempasini|I-Wi-Fi yasekhampasini|Wi-Fi ea khamphase|Kampus-Wi-Fi
+Request failed|Isicelo asiphumelelanga|Isicelo asiphumelelanga|Kopo ha ea atleha|Versoek het misluk
+Unable to connect. Check your internet connection and try again.|Akuxhumeki. Hlola uxhumano lwakho lwe-inthanethi bese uzama futhi.|Akukwazeki ukuqhagamshela. Jonga uqhagamshelo lwakho lweintanethi uze uzame kwakhona.|Ha ho khonehe ho hokela. Hlahloba khokahanyo ea inthanete ebe u leka hape.|Kan nie verbind nie. Kontroleer jou internetverbinding en probeer weer.
+Confirm your connection issue for lecturer review. A draft is not a verified attendance mark.|Chaza inkinga yoxhumano ukuze umfundisi ayihlole. Okusalungiswa akubuqinisekisi ubukhona bakho.|Chaza ingxaki yoqhagamshelo ukuze umhlohli ayihlole. Uyilo aluqinisekisi ubukho bakho.|Hlalosa bothata ba khokahanyo hore morupeli a bo hlahlobe. Sengoloa sa pele ha se netefatse boteng ba hao.|Beskryf die verbindingsprobleem vir jou dosent. ’n Konsep bevestig nie jou bywoning nie.
+Saved in this tab. Reconnect, then open Student services to submit. No attendance recorded.|Kulondolozwe kule thebhu. Uma usuxhunyiwe, vula Izinsiza zabafundi ukuze uthumele. Ubukhona abubhaliwe.|Kugcinwe kule thebhu. Xa uphinde waqhagamshela, vula Iinkonzo zabafundi ukuze uthumele. Ubukho abubhalwanga.|E bolokiloe thebong ena. Hokela hape ebe u bula Litšebeletso tsa baithuti ho romela. Boteng ha boa tlalehoa.|In hierdie oortjie gestoor. Koppel weer en open Studentedienste om dit in te dien. Geen bywoning is aangeteken nie.
+Finish or discard the pending submission first.|Qedela noma ulahle isicelo esilindile kuqala.|Qala ugqibezele okanye ulahle isicelo esilindileyo.|Qeta kapa u hlakole kopo e emetseng pele.|Voltooi of verwerp eers die hangende indiening.
+Students walking to campus under jacaranda trees|Abafundi baya ekhempasini ngaphansi kwezihlahla zojakaranda|Abafundi baya ekhampasini phantsi kwemithi yejakaranda|Baithuti ba ea khamphaseng tlas’a lifate tsa jakaranda|Studente stap onder jakarandabome kampus toe
+View your timetable, check in to class and request help from Student services.|Buka uhlelo lwamakilasi akho, bhalisa ubukhona ekilasini bese ucela usizo kuZinsiza zabafundi.|Jonga isicwangciso samaxesha eeklasi zakho, bhalisa ubukho bakho eklasini uze ucele uncedo kwiiNkonzo zabafundi.|Sheba lenaneo la litlelase, ngolisa boteng ba hao ka tlelaseng ’me u kope thuso ho Litšebeletso tsa baithuti.|Bekyk jou klasrooster, teken jou klasbywoning aan en vra Studentedienste vir hulp.
+past registers were reconstructed from enrolment records. Check the records before using attendance percentages.|amarejista amadala akhiwe kabusha kusetshenziswa imininingwane yokubhalisa. Hlola amarekhodi ngaphambi kokusebenzisa amaphesenti obukhona.|iirejista ezindala zakhiwe kwakhona ngeerekhodi zobhaliso. Jonga iirekhodi ngaphambi kokusebenzisa iipesenti zobukho.|lirejisetara tsa khale li hlophisitsoe bocha ka lirekoto tsa ngoliso. Hlahloba lirekoto pele u sebelisa liphesente tsa boteng.|vorige registers is uit inskrywingsdata saamgestel. Kontroleer die rekords voordat jy bywoningspersentasies gebruik.
+A new student request needs review.|Kunesicelo esisha somfundi esidinga ukuhlolwa.|Kukho isicelo esitsha somfundi esifuna ukuhlolwa.|Kopo e ncha ea moithuti e hloka tlhahlobo.|’n Nuwe studenteversoek moet nagegaan word.
+A case has been assigned to you in Student services.|Wabelwe udaba kuZinsiza zabafundi.|Wabelwe umba kwiiNkonzo zabafundi.|U abetsoe taba ho Litšebeletso tsa baithuti.|’n Saak is by Studentedienste aan jou toegewys.
+Request status · #. View the reply in Student services.|Isimo sesicelo · #. Buka impendulo kuZinsiza zabafundi.|Imeko yesicelo · #. Jonga impendulo kwiiNkonzo zabafundi.|Boemo ba kopo · #. Sheba karabo ho Litšebeletso tsa baithuti.|Versoekstatus · #. Bekyk die antwoord by Studentedienste.
+Absence request · #. See Requests for details.|Isicelo sokungabikho · #. Buka Izicelo ukuze uthole imininingwane.|Isicelo sokungabikho · #. Jonga Izicelo ukuze ufumane iinkcukacha.|Kopo ea ho ba sieo · #. Sheba Likopo bakeng sa lintlha.|Aansoek om afwesigheid · #. Sien Versoeke vir besonderhede.
+This class was cancelled and does not count towards attendance.|Leli kilasi likhanseliwe futhi alibalwa kubukhona.|Le klasi irhoxisiwe kwaye ayibalwa kubukho.|Tlelase ena e hlakotsoe ’me ha e balelloe boteng.|Hierdie klas is gekanselleer en tel nie vir bywoning nie.
+Check scheduled date|Hlola usuku oluhleliwe|Jonga umhla ocwangcisiweyo|Hlahloba letsatsi le reriloeng|Kontroleer die geskeduleerde datum
+Choose state|Khetha isimo|Khetha imeko|Khetha boemo|Kies ’n status
+Initial setup is already complete|Ukusetha sekuqediwe|Ukumisela sele kugqityiwe|Tlhophiso e se e phethiloe|Opstelling is reeds voltooi
+Invalid request origin|Umthombo wesicelo awuvumelekile|Umthombo wesicelo awuvumelekanga|Mohloli oa kopo ha oa lumelloa|Ongeldige versoekoorsprong
+JSON required|Kudingeka i-JSON|Kufuneka i-JSON|Ho hlokahala JSON|JSON word vereis
+Method not allowed|Le ndlela ayivunyelwe|Le ndlela ayivumelekanga|Mokhoa ona ha oa lumelloa|Metode nie toegelaat nie
+Session is closed|Ukubhalisa ubukhona sekuvaliwe|Ukubhalisa ubukho kuvaliwe|Ngoliso ea boteng e koetsoe|Bywoningsessie is gesluit
+University sign-in is disabled|Ukungena nge-akhawunti yasenyuvesi kuvaliwe|Ukungena ngeakhawunti yaseyunivesithi kuvaliwe|Ho kena ka ak’haonte ea univesithi ho koetsoe|Universiteitsaanmelding is gedeaktiveer
+University sign-in is unavailable|Ukungena nge-akhawunti yasenyuvesi akutholakali|Ukungena ngeakhawunti yaseyunivesithi akufumaneki|Ho kena ka ak’haonte ea univesithi ha ho fumanehe|Universiteitsaanmelding is nie beskikbaar nie
+Unknown activity|Uhlobo lomsebenzi alwaziwa|Uhlobo lomsebenzi alwaziwa|Mosebetsi ha o tsejoe|Onbekende aktiwiteit
+Unknown operation|Isenzo asaziwa|Isenzo asaziwa|Ketso ha e tsejoe|Onbekende bewerking
+Use a smaller PNG crest.|Sebenzisa ifayela le-PNG elincane lophawu.|Sebenzisa ifayile ye-PNG encinci yophawu.|Sebelisa faele e nyenyane ea PNG ea letšoao.|Gebruik ’n kleiner PNG van die wapen.
+Service unavailable or database not initialised|Isevisi noma isizindalwazi asikakulungeli ukusebenza|Inkonzo okanye uvimba weenkcukacha awukalungi|Tšebeletso kapa polokelo ea lintlha ha e so lokele ho sebelisoa|Die diens of databasis is nog nie gereed nie
+Initial password must contain 12–128 characters|Iphasiwedi yokuqala kufanele ibe nezinhlamvu ezingu-12–128|Igama lokugqitha lokuqala malibe noonobumba abali-12–128|Phasewete ea pele e lokela ho ba le litlhaku tse 12–128|Die aanvanklike wagwoord moet 12–128 karakters bevat
+New password must contain 12–128 characters|Iphasiwedi entsha kufanele ibe nezinhlamvu ezingu-12–128|Igama elitsha lokugqitha malibe noonobumba abali-12–128|Phasewete e ncha e lokela ho ba le litlhaku tse 12–128|Die nuwe wagwoord moet 12–128 karakters bevat
+Portal|Iphothali|Iphothali|Porothale|Portaal
+Complete this field.|Gcwalisa le nkambu.|Gcwalisa le ndawo.|Tlatsa sebaka sena.|Vul hierdie veld in.
+Enter a valid email address.|Faka ikheli le-imeyili elivumelekile.|Faka idilesi ye-imeyile esebenzayo.|Kenya aterese ea imeile e nepahetseng.|Voer ’n geldige e-posadres in.
+Use at least # characters.|Sebenzisa okungenani izinhlamvu ezingu-#.|Sebenzisa ubuncinane oonobumba abali-#.|Sebelisa bonyane litlhaku tse #.|Gebruik minstens # karakters.
+Enter a value of at least #.|Faka inani elingu-# noma elingaphezulu.|Faka ixabiso elingu-# okanye elingaphezulu.|Kenya boleng ba # kapa ho feta.|Voer ’n waarde van minstens # in.
+Enter a value no greater than #.|Faka inani elingadluli ku-#.|Faka ixabiso elingagqithiyo ku-#.|Kenya boleng bo sa feteng #.|Voer ’n waarde van hoogstens # in.`;

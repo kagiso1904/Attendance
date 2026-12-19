@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   useSession,
+  noticeText,
   t,
   api,
   risk,
@@ -30,8 +31,10 @@ export function Home() {
     <>
       {!!d.activity.legacy && (
         <p className="wide legacyAlert">
-          {d.activity.legacy} historical rosters reconstructed from enrolment
-          data. Check records before using percentages.
+          {d.activity.legacy}{" "}
+          {t(
+            "past registers were reconstructed from enrolment records. Check the records before using attendance percentages.",
+          )}
         </p>
       )}
       <div id="overview" className="wide">
@@ -405,7 +408,7 @@ export function Inbox() {
               </span>{" "}
               <small>{date(n.created_at)}</small>
             </div>
-            <p>{n.body}</p>
+            <p>{noticeText(n.body)}</p>
             {!n.seen && (
               <Button
                 label="Mark as read"

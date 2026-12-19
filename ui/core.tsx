@@ -19,10 +19,10 @@ const resources = Object.fromEntries(
     },
   ]),
 );
-export const lang = () =>
-  Object.hasOwn(languages, localStorage.edtLang)
-    ? String(localStorage.edtLang)
-    : "en";
+let selectedLanguage = Object.hasOwn(languages, localStorage.edtLang)
+  ? String(localStorage.edtLang)
+  : "en";
+export const lang = () => selectedLanguage;
 export const locale = () => lang() + "-ZA";
 void i18next.init({
   lng: lang(),
@@ -36,7 +36,8 @@ void i18next.init({
 export function t(s: string): string {
   if (lang() === "en" || !s) return s;
   const key = s === "admin" ? "administrator" : s.toLowerCase();
-  if (i18next.exists(key)) return String(i18next.t(key, { lng: lang() }));
+  if (i18next.exists(key, { lng: lang() }))
+    return String(i18next.t(key, { lng: lang() }));
   if (s.includes(" · ")) return s.split(" · ").map(t).join(" · ");
   if (s.startsWith("Default target ")) return t("Default target") + s.slice(14);
   return s;
@@ -50,7 +51,8 @@ export function Language() {
       aria-label={t("Language")}
       value={lang()}
       onChange={(e) => {
-        localStorage.edtLang = e.target.value;
+        selectedLanguage = e.target.value;
+        localStorage.edtLang = selectedLanguage;
         set(e.target.value);
       }}
     >
@@ -155,6 +157,10 @@ export async function api<T = Row>(action: string, body: Row = {}): Promise<T> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, action }),
+  }).catch(() => {
+    throw Error(
+      "Unable to connect. Check your internet connection and try again.",
+    );
   });
   const result = await response.json().catch(() => {
     throw Error("Service unavailable");
@@ -378,4 +384,43 @@ export function Pager({
       )}
     </div>
   );
+}
+
+// Translate only known system messages. Preserve lecturer text and module labels.
+export function noticeText(body: string) {
+  if (lang() === "en" || !body) return body;
+  if (
+    body === "A new student request needs review." ||
+    body === "A case has been assigned to you in Student services."
+  )
+    return t(body);
+  const request =
+    /^Your request is now (reviewing|contacted|support plan|closed)\. View the response in Student services\.$/.exec(
+      body,
+    );
+  if (request)
+    return t("Request status · #. View the reply in Student services.").replace(
+      "#",
+      t(request[1]),
+    );
+  const decision =
+    /^Absence request (approved|rejected)\. See Requests for details\.$/.exec(
+      body,
+    );
+  if (decision)
+    return t("Absence request · #. See Requests for details.").replace(
+      "#",
+      t(decision[1]),
+    );
+  const mark = /^(.+) · (present|late) recorded$/.exec(body);
+  if (mark) return [mark[1], t("Attendance recorded"), t(mark[2])].join(" · ");
+  const cancel =
+    /^(.+ · .+) was cancelled\. It is excluded from attendance\.$/.exec(body);
+  if (cancel)
+    return (
+      cancel[1] +
+      " · " +
+      t("This class was cancelled and does not count towards attendance.")
+    );
+  return body;
 }

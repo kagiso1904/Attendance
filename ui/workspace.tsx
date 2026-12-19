@@ -31,7 +31,7 @@ import {
   getCoreRowModel,
 } from "@tanstack/react-table";
 
-import { t, locale, Model } from "./core";
+import { t, locale, Model, noticeText } from "./core";
 function Sheet({ m }: { m: Model }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState("Inbox");
@@ -116,7 +116,7 @@ function Sheet({ m }: { m: Model }) {
                   <small>
                     {n.seen ? t("Read") : t("Unread")} · {m.date(n.created_at)}
                   </small>
-                  <span translate="no">{n.body}</span>
+                  <span translate="no">{noticeText(n.body)}</span>
                 </button>
               ))}
               {!m.data.inbox.length && <p>{t("You are up to date.")}</p>}

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { api, Account, Field, t, reason, readStore } from "./core";
+import { api, Account, Field, date, t, reason, readStore } from "./core";
 export function Brand({ name, icon }: { name?: string; icon?: string }) {
   return (
-    <a className="brand" href="/">
+    <a className="brand" href="/" title={t("Home")}>
       <img src={icon || "/icon.svg"} width="42" height="48" alt="" />
       {name || "EdUTEND"}
     </a>
@@ -44,7 +44,11 @@ export function Access({ me, refresh, logout }: AccessProps) {
       window.removeEventListener("hashchange", hash);
     };
   }, []);
-  const entries = readStore<string[][]>("edtSchedule", [], localStorage);
+  const entries = readStore<(string | number)[][]>(
+    "edtSchedule",
+    [],
+    localStorage,
+  );
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -117,24 +121,26 @@ export function Access({ me, refresh, logout }: AccessProps) {
                   autoComplete="username"
                   placeholder="name@university.ac.za"
                 />
-                <label htmlFor="password">{t("Password")}</label>
-                <div className="password">
-                  <input
-                    type={visible ? "text" : "password"}
-                    id="password"
-                    name="password"
-                    autoComplete="current-password"
-                    required
-                  />
+                <div className="passwordActions">
+                  <label htmlFor="password">{t("Password")}</label>
                   <button
                     type="button"
                     id="reveal"
                     aria-controls="password"
+                    aria-pressed={visible}
                     onClick={() => toggle(!visible)}
                   >
-                    {t(visible ? "Hide" : "Show")}
+                    {t(visible ? "Hide password" : "Show password")}
                   </button>
                 </div>
+                <input
+                  type={visible ? "text" : "password"}
+                  id="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                />
+
                 <button type="submit" disabled={busy}>
                   {t(busy ? "Please wait…" : "Sign in")}{" "}
                   <span aria-hidden="true">→</span>
@@ -172,7 +178,11 @@ export function Access({ me, refresh, logout }: AccessProps) {
                         {entries.filter(Array.isArray).map((row, i) => (
                           <tr key={i}>
                             {row.map((x, j) => (
-                              <td key={j}>{String(x)}</td>
+                              <td key={j}>
+                                {j === 1 && typeof x === "number"
+                                  ? date(x)
+                                  : String(x)}
+                              </td>
                             ))}
                           </tr>
                         ))}
@@ -219,7 +229,7 @@ export function Access({ me, refresh, logout }: AccessProps) {
             </>
           )}
           <p id="login-error" role="alert">
-            {error}
+            {t(error)}
           </p>
         </section>
       </main>

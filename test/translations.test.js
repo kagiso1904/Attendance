@@ -1,0 +1,76 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const ts = require("typescript");
+const rows = fs
+  .readFileSync("ui/strings.ts", "utf8")
+  .split("`")[1]
+  .split("\n")
+  .map((x) => x.split("|"));
+const keys = new Set(rows.map((r) => r[0].toLowerCase()));
+test("All five languages have distinct password actions and account labels", () => {
+  assert.equal(rows.length, keys.size);
+  for (const [key, ...values] of rows)
+    assert.ok(
+      key.trim() && values.length === 4 && values.every((v) => v.trim()),
+      key,
+    );
+  const entries = Object.fromEntries(rows.map((r) => [r[0], r]));
+  for (let i = 0; i < 5; i++)
+    assert.equal(
+      new Set(
+        ["Sign in", "Sign out", "Show password", "Hide password"].map(
+          (k) => entries[k][i],
+        ),
+      ).size,
+      4,
+    );
+});
+test("Static interface labels and server validation messages have translations", () => {
+  const missing = new Set();
+  function check(n) {
+    if (!n) return;
+    if (ts.isConditionalExpression(n)) {
+      check(n.whenTrue);
+      check(n.whenFalse);
+    }
+    if (ts.isJsxExpression(n)) check(n.expression);
+    if (
+      ts.isStringLiteral(n) &&
+      !keys.has(n.text.toLowerCase()) &&
+      !["CSV", "Excel", "QR", ""].includes(n.text)
+    )
+      missing.add(n.text);
+  }
+  function visit(n) {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
+      if (["t", "Error"].includes(n.expression.text)) check(n.arguments[0]);
+      if (n.expression.text === "fail") check(n.arguments[1]);
+    }
+    if (
+      ts.isJsxAttribute(n) &&
+      ["label", "title", "submit"].includes(n.name.text)
+    )
+      check(n.initializer);
+    ts.forEachChild(n, visit);
+  }
+  for (const path of [
+    ...fs
+      .readdirSync("ui")
+      .filter((f) => f.endsWith(".tsx"))
+      .map((f) => "ui/" + f),
+    "api/index.js",
+    "lib/campus.js",
+    "lib/sso.js",
+  ]) {
+    visit(
+      ts.createSourceFile(
+        path,
+        fs.readFileSync(path, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      ),
+    );
+  }
+  assert.deepEqual([...missing], []);
+});

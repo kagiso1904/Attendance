@@ -1,4 +1,4 @@
-import { Language, t } from "./core";
+import { Language, t, lang } from "./core";
 export function Landing() {
   return (
     <>
@@ -18,7 +18,11 @@ export function Landing() {
         <Language />
         <div id="identity">
           <a className="cta" href="/portal.html">
-            {t("Sign in")} <span aria-hidden="true">→</span>
+            <b className="longAccess">{t("Sign in")}</b>
+            <b className="shortAccess">
+              {t(["en", "af"].includes(lang()) ? "Sign in" : "Portal")}
+            </b>{" "}
+            <span aria-hidden="true">→</span>
           </a>
         </div>
       </header>
@@ -48,7 +52,7 @@ export function Landing() {
               width="800"
               height="720"
               src="/vendor/quad.svg"
-              alt="Illustration of students walking to a university beneath jacaranda trees"
+              alt={t("Students walking to campus under jacaranda trees")}
             />
           </div>
         </section>

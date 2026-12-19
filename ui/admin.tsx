@@ -481,34 +481,15 @@ export function Admin() {
   }
   return <Sections key={tab} items={items} />;
 }
-const languageHelp = {
-  English:
-    "View your timetable, check in to class and request help from Student services.",
-  isiXhosa:
-    "Jonga ithayimthebhile yakho, phawula ubukho bakho eklasini uze ucele uncedo kwiiNkonzo zaBafundi.",
-  isiZulu:
-    "Bheka uhlelo lwakho lwezifundo, uqinisekise ukuba khona kwakho ekilasini bese ucela usizo kuZinsizakalo Zabafundi.",
-  Sesotho:
-    "Sheba lenane la dithuto, netefatsa boteng ba hao ka phaposing mme o kope thuso ditshebeletsong tsa baithuti.",
-  Afrikaans:
-    "Bekyk jou rooster, teken jou klasbywoning aan en vra hulp by Studentedienste.",
-};
 function Guide() {
-  const [name, set] = useState<keyof typeof languageHelp>("English");
   return (
     <>
-      <label>
-        {t("Student quick guide")}
-        <select
-          value={name}
-          onChange={(e) => set(e.target.value as keyof typeof languageHelp)}
-        >
-          {Object.keys(languageHelp).map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-      </label>
-      <p>{languageHelp[name]}</p>
+      <h3>{t("Student quick guide")}</h3>
+      <p>
+        {t(
+          "View your timetable, check in to class and request help from Student services.",
+        )}
+      </p>
     </>
   );
 }

@@ -1498,3 +1498,74 @@ body:has(.hero) header .brand {
     font-size: clamp(43px, min(4.4vw, 8.3vh), 84px);
   }
 }
+.login .passwordActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  margin: 12px 0 3px;
+}
+.login .passwordActions label {
+  margin: 0;
+}
+.login #reveal {
+  padding: 4px 0 4px 4px;
+  min-height: 36px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.login #reveal:hover {
+  text-decoration: underline;
+}
+.front header .brand {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.front header .cta .shortAccess {
+  display: none;
+}
+@media (max-width: 1150px) {
+  .front .anchors {
+    display: none;
+  }
+  .front #locale {
+    margin-left: auto;
+  }
+}
+@media (max-width: 530px) {
+  .front header .longAccess {
+    display: none;
+  }
+  .front header .cta .shortAccess {
+    display: inline;
+    font: inherit;
+  }
+  .front header .cta {
+    padding-inline: 9px;
+  }
+  .front #locale {
+    max-width: 26vw;
+  }
+}
+@media (max-width: 380px) {
+  .front header .brand {
+    font-size: 19px;
+    gap: 4px;
+  }
+  .front header .brand img {
+    width: 23px;
+  }
+  .front header {
+    width: 94%;
+    gap: 4px;
+  }
+  .front header .cta {
+    padding-inline: 6px;
+  }
+}
+.front header .longAccess {
+  font: inherit;
+}

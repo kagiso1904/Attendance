@@ -76,11 +76,49 @@ const routes: Record<string, [React.ElementType, React.ElementType]> = {
   Settings: [Admin, Settings],
 };
 const isFront = document.body.classList.contains("front");
+function fieldMessage(event: Event) {
+  const el = event.target;
+  if (!(
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLSelectElement ||
+    el instanceof HTMLTextAreaElement
+  ))
+    return;
+  el.setCustomValidity("");
+  if (event.type !== "invalid" || el.validity.valid) return;
+  const v = el.validity;
+  let message = t("Invalid field");
+  if (el instanceof HTMLSelectElement) message = t("Choose a valid option");
+  else if (v.valueMissing) message = t("Complete this field.");
+  else if (v.typeMismatch && el.type === "email")
+    message = t("Enter a valid email address.");
+  else if (v.tooShort)
+    message = t("Use at least # characters.").replace(
+      "#",
+      String(el.minLength),
+    );
+  else if (el instanceof HTMLInputElement) {
+    if (v.rangeUnderflow)
+      message = t("Enter a value of at least #.").replace("#", el.min);
+    if (v.rangeOverflow)
+      message = t("Enter a value no greater than #.").replace("#", el.max);
+  }
+  el.setCustomValidity(message);
+}
 function App() {
+  useEffect(() => {
+    const events = ["invalid", "input", "change"];
+    events.forEach((k) => document.addEventListener(k, fieldMessage, true));
+    return () =>
+      events.forEach((k) =>
+        document.removeEventListener(k, fieldMessage, true),
+      );
+  }, []);
   const [language, setLanguage] = useState(lang);
   useLayoutEffect(() => {
     document.documentElement.lang = locale();
-    document.title = "EdUTEND | " + t("Academic attendance portal");
+    if (!document.querySelector(".dashboard"))
+      document.title = "EdUTEND | " + t("Academic attendance portal");
   }, [language]);
   return (
     <LocaleContext.Provider value={setLanguage}>
@@ -91,6 +129,10 @@ function App() {
 function Portal() {
   const [user, set] = useState<Account>(),
     [checking, check] = useState(true);
+  useLayoutEffect(() => {
+    if (!user || user.must_change)
+      document.title = "EdUTEND | " + t("Academic attendance portal");
+  }, [user]);
   const [message, tell] = useState("");
   const timer = useRef<number>(0);
   function notify(s: string) {
@@ -366,7 +408,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
           JSON.stringify(
             data.schedule
               .filter((s) => Date.parse(s.starts_at) > Date.now())
-              .map((s) => [s.code, date(s.starts_at), s.room]),
+              .map((s) => [s.code, Date.parse(s.starts_at), s.room]),
           ),
         );
         notify(

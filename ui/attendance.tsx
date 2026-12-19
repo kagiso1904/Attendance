@@ -362,7 +362,7 @@ function Projector({ row, close }: { row: Row; close: () => void }) {
         if (cancelled) return;
         set(undefined);
         fail(reason(e));
-        if (!/closed/i.test(reason(e)))
+        if (!/closed/i.test(e instanceof Error ? e.message : ""))
           timeout = window.setTimeout(update, 5000);
       }
     }
@@ -425,9 +425,9 @@ async function downloadRoster(session: string) {
   const blob = new Blob(
     [
       [
-        "Name,Email,Status",
+        ["Name", "Email", "Status"].map(t).map(csvValue).join(","),
         ...roster.map((r) =>
-          [r.name, r.email, r.status].map(csvValue).join(","),
+          [r.name, r.email, t(r.status)].map(csvValue).join(","),
         ),
       ].join("\r\n"),
     ],

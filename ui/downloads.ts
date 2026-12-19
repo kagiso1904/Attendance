@@ -147,10 +147,17 @@ export async function exportReport(
   filters: Filters,
 ) {
   if (type === "pdf") return window.print();
+  const [headers, ...records] = sheet(data, reportType);
   const rows = [
     [me.institution, filters.term || t("All terms"), t(reportType)],
-    ...sheet(data, reportType).map((row, i) =>
-      i ? row : row.map((x) => t(String(x))),
+    ...[headers, ...records].map((row, i) =>
+      row.map((x, k) =>
+        !i ||
+        ["Activity", "State", "Decision"].includes(String(headers[k])) ||
+        (headers[k] === "Needed" && x === "Unreachable")
+          ? t(String(x))
+          : x,
+      ),
     ),
   ];
   const blob = new Blob([
