@@ -2,6 +2,11 @@ export const campusContracts = [
   ["Moodle", "Course enrolments", "Course ID and enrolment consent"],
   ["Blackboard", "Class membership", "Learn deployment and course permissions"],
   ["Sakai", "Site membership", "Site roster permission"],
+  [
+    "Timetable",
+    "Academic calendar",
+    "Registrar-approved extract and term mapping",
+  ],
   ["ITS", "Registration", "Registrar-approved extract and term mapping"],
   [
     "Microsoft Teams",

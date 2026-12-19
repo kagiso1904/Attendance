@@ -31,11 +31,12 @@ import {
   getCoreRowModel,
 } from "@tanstack/react-table";
 
-import { t, calendarText, Model, noticeText } from "./core";
+import { t, calendarText, Model, noticeText, useSession, Button } from "./core";
 function Sheet({ m }: { m: Model }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState("Inbox");
-  const unread = m.data.inbox[0]?.unread ?? m.data.inbox.filter((n) => !n.seen).length;
+  const unread =
+    m.data.inbox[0]?.unread ?? m.data.inbox.filter((n) => !n.seen).length;
   const open = (s: string) => {
     setView(s);
     dialog.current?.showModal();
@@ -155,12 +156,24 @@ function Sheet({ m }: { m: Model }) {
   );
 }
 function Overview({ m }: { m: Model }) {
+  const { execute } = useSession();
   const student = m.me.role === "student",
     admin = m.me.role === "admin";
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
   const next = m.data.schedule
-    .filter((s) => Date.parse(s.starts_at) > Date.now())
+    .filter((s) => Date.parse(s.starts_at) > now - (student ? 0 : 15 * 60000))
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
-  const live=m.data.sessions.find(s=>!s.closed_at && !s.cancelled && Date.parse(s.ends_at)>Date.now() && (!student||!s.receipt));
+  const live = m.data.sessions.find(
+    (s) =>
+      !s.closed_at &&
+      !s.cancelled &&
+      Date.parse(s.ends_at) > now &&
+      (!student || !s.receipt),
+  );
   const day = calendarText(Date.now(), "day");
   const main = admin ? "Insights" : "Attendance";
   const target = admin
@@ -205,12 +218,23 @@ function Overview({ m }: { m: Model }) {
           </div>
         </div>
         <div className="nextSlot">
-          {live && !admin ? <>
-            <small>{t("Active classes")}</small>
-            <strong translate="no">{live.code} · {live.label}</strong>
-            <span>{m.date(live.starts_at)}</span>
-            <button onClick={()=>student?m.go("Attendance"):m.open("qr",live)}>{t(student?"Check in":"Display code")} <ArrowRight size={16}/></button>
-          </> : admin ? (
+          {live && !admin ? (
+            <>
+              <small>{t("Active classes")}</small>
+              <strong translate="no">
+                {live.code} · {live.label}
+              </strong>
+              <span>{m.date(live.starts_at)}</span>
+              <button
+                onClick={() =>
+                  student ? m.go("Attendance") : m.open("qr", live)
+                }
+              >
+                {t(student ? "Check in" : "Display code")}{" "}
+                <ArrowRight size={16} />
+              </button>
+            </>
+          ) : admin ? (
             <>
               <small>{t("Awaiting review")}</small>
               <strong>
@@ -234,9 +258,27 @@ function Overview({ m }: { m: Model }) {
                     {next.room}
                   </span>
                   {!student && (
-                    <button onClick={() => m.open("start", next)}>
-                      {t("Start class")} <ArrowRight size={15} />
-                    </button>
+                    <>
+                      {Math.abs(Date.parse(next.starts_at) - now) <=
+                        15 * 60000 && (
+                        <Button
+                          label="Open now · 50 min"
+                          click={() =>
+                            execute("session.create", {
+                              slot: next.id,
+                              module: next.module_id,
+                              label: next.label,
+                              kind: next.kind || "Lecture",
+                              minutes: 50,
+                              late: 10,
+                            })
+                          }
+                        />
+                      )}
+                      <button onClick={() => m.open("start", next)}>
+                        {t("Start class")} <ArrowRight size={15} />
+                      </button>
+                    </>
                   )}
                 </>
               ) : (
@@ -321,9 +363,28 @@ function Trend({ m }: { m: Model }) {
             <strong>{points[idx].pct}</strong> {points[idx].label} ·{" "}
             {rows[idx].hits}/{rows[idx].total}
           </p>
-          <details className="trendTable"><summary>{t("Attendance records")}</summary>
-            <table><thead><tr><th>{t("Months")}</th><th>{t("Attended")}</th><th>{t("Attendance rate")}</th></tr></thead>
-            <tbody>{points.map((p,i)=><tr key={i}><td>{p.label}</td><td>{rows[i].hits}/{rows[i].total}</td><td>{p.pct}</td></tr>)}</tbody></table>
+          <details className="trendTable">
+            <summary>{t("Attendance records")}</summary>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t("Months")}</th>
+                  <th>{t("Attended")}</th>
+                  <th>{t("Attendance rate")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {points.map((p, i) => (
+                  <tr key={i}>
+                    <td>{p.label}</td>
+                    <td>
+                      {rows[i].hits}/{rows[i].total}
+                    </td>
+                    <td>{p.pct}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </details>
           <svg
             className="trend"
@@ -408,7 +469,7 @@ function DataView({
   storage,
   actions,
 }: {
-  actions?: (rows:string[][], scope:string) => React.ReactNode;
+  actions?: (rows: string[][], scope: string) => React.ReactNode;
   head: string[];
   rows: string[][];
   storage: string;
@@ -450,15 +511,26 @@ function DataView({
   });
   const selected = model.getFilteredSelectedRowModel().rows;
   const count = selected.length;
-  const indexes = model.getVisibleLeafColumns().map(c=>Number(c.id.slice(1)));
-  const output = count || chosen ? model.getSortedRowModel().rows.filter(r=>r.getIsSelected()) : model.getSortedRowModel().rows;
+  const indexes = model
+    .getVisibleLeafColumns()
+    .map((c) => Number(c.id.slice(1)));
+  const output =
+    count || chosen
+      ? model.getSortedRowModel().rows.filter((r) => r.getIsSelected())
+      : model.getSortedRowModel().rows;
   const scope = count || chosen ? "Selected" : filter ? "Filtered rows" : "All";
   const list = chosen
     ? model.getFilteredSelectedRowModel().rows
     : model.getRowModel().rows;
   return (
     <>
-      {actions?.([indexes.map(i=>t(head[i])),...output.map(r=>indexes.map(i=>r.original[i]))],scope)}
+      {actions?.(
+        [
+          indexes.map((i) => t(head[i])),
+          ...output.map((r) => indexes.map((i) => r.original[i])),
+        ],
+        scope,
+      )}
       <div className="tableTools">
         <input
           type="search"

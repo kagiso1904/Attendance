@@ -18,7 +18,7 @@ import {
 import { Table } from "./tables";
 import { campusContracts } from "./providers";
 export const kinds = ["Lecture", "Tutorial", "Practical", "Placement"];
-export function Kind({initial="Lecture"}:{initial?:string}) {
+export function Kind({ initial = "Lecture" }: { initial?: string }) {
   return <Select label="Activity" name="kind" list={kinds} initial={initial} />;
 }
 export function People({
@@ -36,13 +36,12 @@ export function People({
       label={label}
       name={name}
       list={data.users
-        .filter((p) => p.role === role)
+        .filter((p) => p.role === role && p.active !== false)
         .map((p) => [p.id, p.name + " · " + p.email])}
     />
   );
 }
 function Sections({ items }: { items: Record<string, React.ReactNode> }) {
-  const { dirty } = useSession();
   const [section, set] = useState(Object.keys(items)[0]);
   return (
     <>
@@ -109,7 +108,9 @@ function Provider({ entry }: { entry: string[] }) {
         <>
           <Table
             head={cols}
-            rows={rows.map((r) => cols.map((c) => String(r[c])))}
+            rows={rows.map((r) =>
+              cols.map((c) => (c === "Scheduled" ? date(r[c]) : String(r[c]))),
+            )}
           />
           {cols.includes("email") && (
             <Emails addresses={rows.map((r) => r.email)} />
@@ -128,14 +129,20 @@ export function Admin() {
       <Panel title="Change history" wide>
         <Table
           head={["Changed by", "Action", "Time", "Details"]}
-          rows={d.logs
-            .slice(0, 25)
-            .map((l) => [
-              l.actor,
-              auditAction(l.action),
-              date(l.created_at),
-              <AuditDetails details={l.details} />,
-            ])}
+          rows={d.logs.slice(0, 25).map((l) => [
+            l.actor,
+            auditAction(l.action),
+            date(l.created_at),
+            <>
+              <AuditDetails details={l.details} />
+              {l.reversible && (
+                <Button
+                  label="Undo enrolment batch"
+                  click={() => execute("sync.undo", { batch: String(l.id) })}
+                />
+              )}
+            </>,
+          ])}
         />
         <Pager name="logs" />
       </Panel>
@@ -252,15 +259,33 @@ export function Admin() {
       </Form>
     );
     items["Current policies"] = (
-      <Table
-        head={["Module", "Activity", "Target", "Late after"]}
-        rows={d.rules.map((r) => [
-          r.code,
-          r.kind,
-          r.target + "%",
-          r.grace + " min",
-        ])}
-      />
+      <>
+        {" "}
+        <Table
+          head={["Module", "Activity", "Target", "Late after"]}
+          rows={d.rules.map((r) => [
+            r.code,
+            r.kind,
+            r.target + "%",
+            r.grace + " min",
+          ])}
+        />
+        <h3>{t("Change history")}</h3>
+        <Table
+          head={["Time", "Term", "Module", "Activity", "Target", "Late after"]}
+          rows={(d.policies || [])
+            .slice(0, 25)
+            .map((r) => [
+              date(r.created_at),
+              r.term || "—",
+              r.code || t("All"),
+              r.kind || "—",
+              r.target + "%",
+              r.grace ? r.grace + " min" : "—",
+            ])}
+        />
+        <Pager name="policies" />
+      </>
     );
     items["Assign module responsibilities"] = (
       <Form action="duty" submit="Update access">
@@ -316,20 +341,36 @@ export function Admin() {
           />
         </Form>
         <Pager name="users" />
-        <details><summary>{t("Manage account")}</summary>
-          <AccountForm rows={d.users.slice(0,25).filter(r=>r.role!=="admin")} />
+        <details>
+          <summary>{t("Manage account")}</summary>
+          <AccountForm
+            rows={d.users.slice(0, 25).filter((r) => r.role !== "admin")}
+          />
         </details>
         <h3>{t("Registered users")}</h3>
         <Table
-          head={["Name", "Email", "Role","University ID","Status"]}
-          rows={d.users.slice(0, 25).map((p) => [p.name, p.email, p.role,p.campus_id||"—",t(p.active===false?"Suspended":"Active")])}
+          head={["Name", "Email", "Role", "University ID", "Status"]}
+          rows={d.users
+            .slice(0, 25)
+            .map((p) => [
+              p.name,
+              p.email,
+              p.role,
+              p.campus_id || "—",
+              t(p.active === false ? "Suspended" : "Active"),
+            ])}
         />
       </>
     );
     items["Register a user"] = (
       <Form action="user.create" submit="Create account">
         <Field label="Full name" name="name" />
-        <Field label="University ID" name="identifier" maxLength={48} required={false}/>
+        <Field
+          label="University ID"
+          name="identifier"
+          maxLength={48}
+          required={false}
+        />
         <Field label="Email" type="email" name="email" />
         <Select
           name="role"
@@ -479,6 +520,12 @@ export function Admin() {
               "Remove read notifications older than # days. Attendance and case records are retained.",
             ).replace("#", String(brand.retention_days))}
           </p>
+          {d.retention && (
+            <>
+              <Line label="Notifications" value={d.retention.total} />
+              <Line label="Expired notices" value={d.retention.expired} />
+            </>
+          )}
           <Button
             label="Remove expired notices"
             click={() => execute("purge")}
@@ -511,7 +558,7 @@ const actions: Record<string, string> = {
   withdraw: "End enrolment",
   enrol: "Enrol student",
   import: "Import new students",
-  "account.manage":"Manage account",
+  "account.manage": "Manage account",
   "user.create": "Create account",
   "module.create": "Create module",
   "session.create": "Open session",
@@ -527,6 +574,8 @@ const actions: Record<string, string> = {
   duty: "Delegated access",
   rule: "Attendance rules",
   sync: "Bulk enrolment",
+  "sync.undo": "Undo enrolment batch",
+  "correct.batch": "Bulk corrections",
   announce: "Module announcement",
   read: "Mark as read",
   request: "Student services",
@@ -541,7 +590,11 @@ function auditAction(code: string) {
   return Object.hasOwn(actions, code) ? t(actions[code]) : code;
 }
 const fields: Record<string, string> = {
-  operation:"Action",scope:"Report",term:"Academic term",
+  previous: "Previous",
+  batch: "Record ID",
+  operation: "Action",
+  scope: "Report",
+  term: "Academic term",
   id: "Record ID",
   module: "Module",
   session: "Session",
@@ -580,7 +633,8 @@ function AuditDetails({ details }: { details: Row }) {
             ? JSON.stringify(value)
             : String(value);
         const display = [
-          "scope","operation",
+          "scope",
+          "operation",
           "state",
           "status",
           "duty",
@@ -604,17 +658,45 @@ function AuditDetails({ details }: { details: Row }) {
   );
 }
 
-function AccountForm({rows}:{rows:Row[]}){
-  const [operation,set]=useState("University ID");
-  return <Form action="account.manage" submit="Confirm and submit">
-    <Select name="user" label="Account" list={rows.map(r=>[r.id,r.name+" · "+r.email])}/>
-    <label>{t("Action")}
-      <select name="operation" value={operation} onChange={e=>set(e.target.value)}>
-        {["University ID","Suspend","Reactivate","Reset password"].map(x=><option value={x} key={x}>{t(x)}</option>)}
-      </select>
-    </label>
-    {operation==="University ID" && <Field label="University ID" name="identifier" maxLength={48}/>}
-    {operation==="Reset password" && <Field label="Password" name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password"/>}
-    <p>{t("This ends all sessions for the selected account.")}</p>
-  </Form>
+function AccountForm({ rows }: { rows: Row[] }) {
+  const [operation, set] = useState("University ID");
+  return (
+    <Form action="account.manage" submit="Confirm and submit">
+      <Select
+        name="user"
+        label="Account"
+        list={rows.map((r) => [r.id, r.name + " · " + r.email])}
+      />
+      <label>
+        {t("Action")}
+        <select
+          name="operation"
+          value={operation}
+          onChange={(e) => set(e.target.value)}
+        >
+          {["University ID", "Suspend", "Reactivate", "Reset password"].map(
+            (x) => (
+              <option value={x} key={x}>
+                {t(x)}
+              </option>
+            ),
+          )}
+        </select>
+      </label>
+      {operation === "University ID" && (
+        <Field label="University ID" name="identifier" maxLength={48} />
+      )}
+      {operation === "Reset password" && (
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          minLength={12}
+          maxLength={128}
+          autoComplete="new-password"
+        />
+      )}
+      <p>{t("This ends all sessions for the selected account.")}</p>
+    </Form>
+  );
 }

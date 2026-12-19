@@ -40,4 +40,28 @@ for (const name of [
 ])
   fs.copyFileSync("public/vendor/" + name, "dist/vendor/" + name);
 fs.copyFileSync("dist/portal.html", "dist/setup.html");
-fs.copyFileSync("dist/index.html","dist/universities.html");
+fs.copyFileSync("dist/index.html", "dist/universities.html");
+// Reject any unlisted file and scan the entire packaged text surface, including vendor assets.
+const allowed = new Set([
+  ...files,
+  "universities.html",
+  "setup.html",
+  "vendor/quad.svg",
+  "vendor/workspace.js",
+  "vendor/jsqr.js",
+  ...["public-sans", "source-serif-4"].flatMap((font) => [
+    "vendor/" + font + ".woff2",
+    "vendor/" + font + "-LICENSE.txt",
+  ]),
+]);
+for (const file of fs.readdirSync("dist", { recursive: true })) {
+  if (file === "vendor") continue;
+  if (!allowed.has(file)) throw Error("Unexpected production asset " + file);
+  if (
+    !file.endsWith(".woff2") &&
+    /practice\.(js|svg)|[?]demo=|sample campus|fictional records|kwezi university|practice mode/i.test(
+      fs.readFileSync("dist/" + file, "utf8"),
+    )
+  )
+    throw Error("Fixture in production output " + file);
+}

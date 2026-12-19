@@ -232,34 +232,169 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
   assert.ok(
     !(await other("dashboard")).report.some((x) => x.kind === "Practical"),
   );
-  const detailed=await lec("report.page",{view:"Individual",term:"2026"});
-  assert.equal(detailed.report.length,2);
-  assert.deepEqual((await lec("report.page",{view:"Student",term:"other"})).report,[]);
-  assert.ok((await student("report.page",{view:"Student"})).report.every(r=>r.student_id===student.id));
-  await other("request",{category:"Personal support",module,detail:"Private"});
-  const confidential=(await admin("dashboard")).cases.find(x=>x.category==="Personal support");
-  assert.equal(confidential.detail,"");
-  assert.equal(confidential.student_id,null);
-  await admin("resolve",{ticket:confidential.id,stage:"Closed",reply:"Test"},403);
-  await c.query("INSERT INTO student_cases(institution_id,student_id,module_id,category,detail,due) SELECT institution_id,id,$2,'Transport','Test',current_date-1 FROM users,generate_series(1,105) WHERE id=$1",[other.id,module]);
-  await c.query("INSERT INTO notices(recipient,body) SELECT $1,'Test' FROM generate_series(1,80)",[other.id]);
-  const later=await other("dashboard",{inbox:2,cases:2});
-  assert.ok(later.inbox[0].unread>=80);
-  assert.ok(later.cases[0].overdue_count>=105);
-  assert.equal(later.cases.length,26);
-  const email=(await c.query("SELECT email FROM users WHERE id=$1",[other.id])).rows[0].email;
-  const review=await admin("sync.review",{module,emails:email});
-  assert.equal(review.unchanged,1);
-  await admin("sync",{module,emails:email,stamp:"stale"},409);
-  await admin("sync",{module,emails:email,stamp:review.stamp});
-  await lec("account.manage",{operation:"Suspend",user:other.id},403);
-  await admin("account.manage",{operation:"Suspend",user:admin.id},404);
-  await admin("account.manage",{operation:"University ID",user:other.id,identifier:"S001"});
-  assert.equal((await admin("dashboard",{search:"S001"})).users[0].id,other.id);
-  await other("me",{},401);
-  await admin("account.manage",{operation:"Suspend",user:other.id});
-  assert.equal((await admin("dashboard",{search:"S001"})).users[0].active,false);
-  await admin("account.manage",{operation:"Reactivate",user:other.id});
+  const detailed = await lec("report.page", {
+    view: "Individual",
+    term: "2026",
+  });
+  assert.equal(detailed.report.length, 2);
+  assert.deepEqual(
+    (await lec("report.page", { view: "Student", term: "other" })).report,
+    [],
+  );
+  assert.ok(
+    (await student("report.page", { view: "Student" })).report.every(
+      (r) => r.student_id === student.id,
+    ),
+  );
+  await other("request", {
+    category: "Personal support",
+    module,
+    detail: "Private",
+  });
+  const confidential = (await admin("dashboard")).cases.find(
+    (x) => x.category === "Personal support",
+  );
+  assert.equal(confidential.detail, "");
+  assert.equal(confidential.student_id, null);
+  await admin(
+    "resolve",
+    { ticket: confidential.id, stage: "Closed", reply: "Test" },
+    403,
+  );
+  await c.query(
+    "INSERT INTO student_cases(institution_id,student_id,module_id,category,detail,due) SELECT institution_id,id,$2,'Transport','Test',current_date-1 FROM users,generate_series(1,105) WHERE id=$1",
+    [other.id, module],
+  );
+  await c.query(
+    "INSERT INTO notices(recipient,body) SELECT $1,'Test' FROM generate_series(1,80)",
+    [other.id],
+  );
+  const later = await other("dashboard", { inbox: 2, cases: 2 });
+  assert.ok(later.inbox[0].unread >= 80);
+  assert.ok(later.cases[0].overdue_count >= 105);
+  assert.equal(later.cases.length, 26);
+  const email = (
+    await c.query("SELECT email FROM users WHERE id=$1", [other.id])
+  ).rows[0].email;
+  const review = await admin("sync.review", { module, emails: email });
+  assert.equal(review.unchanged, 1);
+  await admin("sync", { module, emails: email, stamp: "stale" }, 409);
+  await admin("sync", { module, emails: email, stamp: review.stamp });
+  await lec("account.manage", { operation: "Suspend", user: other.id }, 403);
+  await admin("account.manage", { operation: "Suspend", user: admin.id }, 404);
+  await admin("account.manage", {
+    operation: "University ID",
+    user: other.id,
+    identifier: "S001",
+  });
+  assert.equal(
+    (await admin("dashboard", { search: "S001" })).users[0].id,
+    other.id,
+  );
+  await other("me", {}, 401);
+  await admin("account.manage", { operation: "Suspend", user: other.id });
+  assert.equal(
+    (await admin("dashboard", { search: "S001" })).users[0].active,
+    false,
+  );
+  await admin("account.manage", { operation: "Reactivate", user: other.id });
+  const recipient = await client("student");
+  const address = (
+    await c.query("SELECT email FROM users WHERE id=$1", [recipient.id])
+  ).rows[0].email;
+  const plan = await admin("sync.review", { module, emails: address });
+  await admin("sync", { module, emails: address }, 409);
+  await admin("sync", { module, emails: address, stamp: plan.stamp });
+  const batch = (await admin("dashboard")).logs.find((l) => l.reversible);
+  assert.ok(batch && !batch.details.changed);
+  await lec("sync.undo", { batch: String(batch.id) }, 403);
+  await admin("sync.undo", { batch: String(batch.id) });
+  await admin("sync.undo", { batch: String(batch.id) }, 409);
+  const reinstate = await admin("sync.review", { module, emails: address });
+  assert.equal(reinstate.restored, 1);
+  await admin("sync", { module, emails: address, stamp: reinstate.stamp });
+  const placed = (
+    await lec("session.create", {
+      module,
+      kind: "Placement",
+      minutes: 60,
+      late: 5,
+      label: "Fieldwork",
+    })
+  ).id;
+  await lec("session.close", { session: placed });
+  await admin(
+    "sync.undo",
+    {
+      batch: String(
+        (await admin("dashboard")).logs.find((l) => l.reversible).id,
+      ),
+    },
+    409,
+  );
+  const marks = (await lec("roster", { session: placed })).roster;
+  assert.equal(marks.length, 2);
+  const payload = {
+    session: placed,
+    marks,
+    status: "present",
+    reason: "Private staff note",
+  };
+  await student("correct.batch", payload, 403);
+  await lec("correct.batch", { ...payload, marks: [marks[0], marks[0]] }, 409);
+  await lec("correct.batch", payload);
+  await lec("correct.batch", payload, 409);
+  await student("receipt", { session: placed }, 404);
+  const receipt = await recipient("receipt", { session: placed });
+  assert.equal(receipt.history[0].action, "correct.batch");
+  assert.equal(receipt.item.status, "present");
+  assert.ok(
+    !JSON.stringify(receipt).includes(other.id) &&
+      !JSON.stringify(receipt).includes(payload.reason),
+  );
+  assert.equal((await recipient("dashboard")).placements[0].classes, 1);
+  assert.equal((await student("dashboard")).placements.length, 0);
+  const revision = await lec("report.version");
+  assert.ok(
+    (
+      await lec("report.page", {
+        view: "Individual",
+        bulk: true,
+        asOf: revision.as_of,
+      })
+    ).report.length,
+  );
+  await lec("followup", {
+    module,
+    student: other.id,
+    state: "Resolved",
+    note: "Done",
+  });
+  assert.notEqual((await lec("report.version")).revision, revision.revision);
+  assert.equal((await lec("dashboard")).outcomes[0].resolved, 1);
+  assert.equal((await admin("dashboard")).policies[0].target, "90");
+  assert.equal((await lec("dashboard")).overlaps, undefined);
+  const f = await open(),
+    g = await open();
+  for (const session of [f, g]) {
+    await lec("register", { session, ids: [recipient.id], reason: "Manual" });
+    await lec("session.close", { session });
+  }
+  const org = (
+    await c.query("SELECT institution_id FROM users WHERE id=$1", [
+      recipient.id,
+    ])
+  ).rows[0].institution_id;
+  process.env.EDUTEND_OVERLAP_REVIEW = "approved";
+  process.env.EDUTEND_OVERLAP_REVIEW_ORG = org;
+  try {
+    assert.ok((await lec("dashboard")).overlaps.length);
+    assert.equal((await recipient("dashboard")).overlaps, undefined);
+    assert.equal((await tutor("dashboard")).overlaps.length, 0);
+  } finally {
+    delete process.env.EDUTEND_OVERLAP_REVIEW;
+    delete process.env.EDUTEND_OVERLAP_REVIEW_ORG;
+  }
   await admin("purge");
   await admin("export", { report: "Module", format: "xlsx" });
 });

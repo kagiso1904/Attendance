@@ -77,6 +77,10 @@ with sync_playwright() as p:
         page.select_option("#locale",code)
         page.set_viewport_size({"width":360,"height":800})
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    for field in page.locator(".pilotBrief input").all():field.fill("Faculty One")
+    with page.expect_download() as proposal:
+        page.locator(".pilotBrief button").click()
+    assert "Faculty One" in proposal.value.path().read_text()
     assert page.request.get(origin+"/EdUTEND-6.0.html").status==200
     assert not errors,errors
     print("Public routes, mobile languages, private setup separation, notification drawer, graph, table controls passed")

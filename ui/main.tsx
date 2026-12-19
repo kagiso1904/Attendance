@@ -118,7 +118,15 @@ function App() {
   useLayoutEffect(() => {
     document.documentElement.lang = locale();
     if (!document.querySelector(".dashboard"))
-      document.title = "EdUTEND | " + t(location.pathname.startsWith("/universities")?"For universities":isFront?"Attendance":"Academic attendance portal");
+      document.title =
+        "EdUTEND | " +
+        t(
+          location.pathname.startsWith("/universities")
+            ? "For universities"
+            : isFront
+              ? "Attendance"
+              : "Academic attendance portal",
+        );
   }, [language]);
   return (
     <LocaleContext.Provider value={setLanguage}>
@@ -131,7 +139,15 @@ function Portal() {
     [checking, check] = useState(true);
   useLayoutEffect(() => {
     if (!user || user.must_change)
-      document.title = "EdUTEND | " + t(location.pathname.startsWith("/universities")?"For universities":isFront?"Attendance":"Academic attendance portal");
+      document.title =
+        "EdUTEND | " +
+        t(
+          location.pathname.startsWith("/universities")
+            ? "For universities"
+            : isFront
+              ? "Attendance"
+              : "Academic attendance portal",
+        );
   }, [user]);
   const [message, tell] = useState("");
   const timer = useRef<number>(0);
@@ -160,6 +176,14 @@ function Portal() {
     );
     const end = window.setTimeout(
       () => {
+        for (const prefix of [
+          "edtDraft:",
+          "edtClaim:",
+          "edtPending:",
+          "edtWatch:",
+        ])
+          sessionStorage.removeItem(prefix + user.id);
+        localStorage.removeItem("edtSchedule");
         set(undefined);
         notify(t("Session expired"));
       },
@@ -173,7 +197,12 @@ function Portal() {
   async function logout() {
     try {
       await api("logout");
-      for (const prefix of ["edtWatch:", "edtClaim:", "edtDraft:","edtPending:"])
+      for (const prefix of [
+        "edtWatch:",
+        "edtClaim:",
+        "edtDraft:",
+        "edtPending:",
+      ])
         sessionStorage.removeItem(prefix + user?.id);
       localStorage.removeItem("edtSchedule");
       tell("");
@@ -209,7 +238,7 @@ type Pending = {
   body: Row;
   state: "waiting" | "sending" | "failed";
   error?: string;
-  expires?:number;
+  expires?: number;
 };
 type Props = {
   me: Account;
@@ -228,13 +257,22 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     [error, fail] = useState("");
   const [modal, display] = useState<{ kind: string; row: Row }>(),
     [receipt, record] = useState<Row>();
-  const pendingKey="edtPending:"+me.id;
-  const [pending, queue] = useState<Pending|undefined>(()=>{
-    const draft=readStore<Row|undefined>(pendingKey,undefined);
-    if(draft?.action==="register" && draft.body?.queuedBy===me.id && draft.expires>Date.now())
-      return {action:"register",body:draft.body,state:"failed",expires:draft.expires};
-    sessionStorage.removeItem(pendingKey);
-  }),
+  const pendingKey = "edtPending:" + me.id;
+  const [pending, queue] = useState<Pending | undefined>(() => {
+      const draft = readStore<Row | undefined>(pendingKey, undefined);
+      if (
+        draft?.action === "register" &&
+        draft.body?.queuedBy === me.id &&
+        draft.expires > Date.now()
+      )
+        return {
+          action: "register",
+          body: draft.body,
+          state: "failed",
+          expires: draft.expires,
+        };
+      sessionStorage.removeItem(pendingKey);
+    }),
     [online, connect] = useState(navigator.onLine);
   const [watch, alerts] = useState(
       sessionStorage.getItem("edtWatch:" + me.id) === "on",
@@ -276,14 +314,17 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     loading(true);
     fail("");
     try {
-      const read=()=>api<Dashboard>("dashboard",{...next,queuedBy:me.id});
-      let d:Dashboard;
-      try { d=await read(); }
-      catch(e){
-        if(!navigator.onLine || (e instanceof ApiError && e.status<500))throw e;
-        await new Promise(resolve=>setTimeout(resolve,650));
-        if(id!==seq.current||!alive.current)return;
-        d=await read();
+      const read = () =>
+        api<Dashboard>("dashboard", { ...next, queuedBy: me.id });
+      let d: Dashboard;
+      try {
+        d = await read();
+      } catch (e) {
+        if (!navigator.onLine || (e instanceof ApiError && e.status < 500))
+          throw e;
+        await new Promise((resolve) => setTimeout(resolve, 650));
+        if (id !== seq.current || !alive.current) return;
+        d = await read();
       }
       if (next.term && !d.terms.some((r) => r.term === next.term)) {
         next = {};
@@ -371,28 +412,46 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
   }, [watch, low, online, data]);
   const draftKey = "edtDraft:" + me.id,
     claimKey = "edtClaim:" + me.id;
-  const draft=readStore<Row|undefined>(draftKey,undefined);
-  useEffect(()=>{
-    const until=pending?.expires ?? draft?.expires;
-    if(!until)return;
-    const timer=setTimeout(()=>{
-      sessionStorage.removeItem(draftKey);
-      sessionStorage.removeItem(pendingKey);
-      if(pending?.state!=="sending")queue(undefined);
-      bump(v=>v+1);
-    },Math.max(0,until-Date.now()));
-    return ()=>clearTimeout(timer);
-  },[draft?.expires,pending]);
+  const draft = readStore<Row | undefined>(draftKey, undefined);
+  // Expire drafts even when the user stays in the register editor.
+  useEffect(() => {
+    const clearExpired = () => {
+      const saved = readStore<Row | undefined>(draftKey, undefined);
+      if (saved && !(saved.expires > Date.now()))
+        sessionStorage.removeItem(draftKey);
+    };
+    clearExpired();
+    const interval = setInterval(clearExpired, 30000);
+    return () => clearInterval(interval);
+  }, [draftKey]);
+  useEffect(() => {
+    const until = pending?.expires;
+    if (!until) return;
+    const timer = setTimeout(
+      () => {
+        sessionStorage.removeItem(draftKey);
+        sessionStorage.removeItem(pendingKey);
+        if (pending?.state !== "sending") queue(undefined);
+        bump((v) => v + 1);
+      },
+      Math.max(0, until - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [pending]);
   function clearDraft(action: string, b: Row) {
     if (action === "register") sessionStorage.removeItem(draftKey);
     if (action === "request" && b.session === readStore(claimKey, ""))
       sessionStorage.removeItem(claimKey);
   }
   useEffect(() => {
-    if(!pending) sessionStorage.removeItem(pendingKey);
+    if (!pending) sessionStorage.removeItem(pendingKey);
     if (!pending || !online || pending.state !== "waiting" || sending.current)
       return;
-    if(pending.expires && Date.now()>=pending.expires){queue(undefined);notify(t("Check records before resubmitting."));return;}
+    if (pending.expires && Date.now() >= pending.expires) {
+      queue(undefined);
+      notify(t("Check records before resubmitting."));
+      return;
+    }
     sending.current = true;
     queue({ ...pending, state: "sending" });
     api(pending.action, pending.body)
@@ -471,10 +530,22 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
         break;
       }
       case "sync": {
-        const x=await api("sync.review",{...b,queuedBy:me.id});
-        if(x.missing) throw Error("All addresses must belong to active students. No changes saved.");
-        if(!confirm([t("New enrolments")+" · "+x.added,t("Reactivate")+" · "+x.restored,t("Unchanged")+" · "+x.unchanged].join("\n")))return;
-        b.stamp=x.stamp;
+        const x = await api("sync.review", { ...b, queuedBy: me.id });
+        if (x.missing)
+          throw Error(
+            "All addresses must belong to active students. No changes saved.",
+          );
+        if (
+          !confirm(
+            [
+              t("New enrolments") + " · " + x.added,
+              t("Reactivate") + " · " + x.restored,
+              t("Unchanged") + " · " + x.unchanged,
+            ].join("\n"),
+          )
+        )
+          return;
+        b.stamp = x.stamp;
         break;
       }
       case "import":
@@ -492,6 +563,10 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
             "You are offline. Your attendance has not been recorded. Ask your lecturer to use the manual register or request a review when you reconnect.",
           );
         break;
+      case "correct.batch":
+        if (!b.marks.length || b.marks.length > 100)
+          throw Error("Select up to 100 students.");
+        break;
       case "register":
         if (!b.ids?.length || b.ids.length > 500)
           throw Error("Select 1–500 students");
@@ -506,14 +581,20 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       if (
         confirm(
           t(
-            action==="register" ? "Send on reconnect? This tab keeps the register for one hour. After reloading, check the register before sending." : "Send this once when connected? Keep this tab open. Closing or reloading clears the pending submission.",
+            action === "register"
+              ? "Send on reconnect? This tab keeps the register for one hour. After reloading, check the register before sending."
+              : "Send this once when connected? Keep this tab open. Closing or reloading clears the pending submission.",
           ),
         )
       ) {
-        const next:Pending={action,body:{...b,queuedBy:me.id},state:"waiting"};
-        if(action==="register"){
-          next.expires=Date.now()+3600000;
-          sessionStorage.setItem(pendingKey,JSON.stringify(next));
+        const next: Pending = {
+          action,
+          body: { ...b, queuedBy: me.id },
+          state: "waiting",
+        };
+        if (action === "register") {
+          next.expires = Date.now() + 3600000;
+          sessionStorage.setItem(pendingKey, JSON.stringify(next));
         }
         queue(next);
         reset();
@@ -529,6 +610,8 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
         [
           "withdraw",
           "correct",
+          "correct.batch",
+          "sync.undo",
           "import",
           "account.manage",
           "announce",
@@ -574,7 +657,11 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       page("Attendance");
       display({ kind: "qr", row: { id: r.id, label: b.label } });
     }
-    if (action === "correct" || action === "session.close")
+    if (
+      action === "correct" ||
+      action === "correct.batch" ||
+      action === "session.close"
+    )
       display({ kind: "roster", row: { id: b.session } });
     const confirmation: Record<string, string> = {
       announce: "Announcement sent",
@@ -640,7 +727,8 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       staff ? "Attendance alerts" : "Modules to review",
       String(
         staff
-          ? (data.summary?.reduce((n,r)=>n+r.alerts,0) ?? data.report.filter(risk).length)
+          ? (data.summary?.reduce((n, r) => n + r.alerts, 0) ??
+              data.report.filter(risk).length)
           : new Set(data.report.filter(risk).map((r) => r.module_id || r.code))
               .size,
       ),
@@ -674,7 +762,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     dirty,
     low,
     watch,
-    draft:draft && draft.expires>Date.now()?draft:undefined,
+    draft: draft && draft.expires > Date.now() ? draft : undefined,
     claim: readStore(claimKey, undefined),
     receipt,
   };
@@ -690,16 +778,33 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
         {pending && (
           <div className="wide panel" id="pendingSync" role="status">
             {pending.state === "failed"
-              ? t("Check records before resubmitting.") + " " + (pending.error||"")
+              ? t("Check records before resubmitting.") +
+                " " +
+                (pending.error || "")
               : t(
                   pending.state === "waiting"
                     ? "Waiting for connection"
                     : "Please wait…",
                 )}{" "}
-            {pending.action==="register" && pending.state==="failed" && <>
-              <Button label="Review register" click={()=>open("roster",{id:pending.body.session})}/>
-              {online && <Button label="Confirm and submit" click={()=>{if(confirm(t("Confirm this update for your institution?")))queue({...pending,state:"waiting"})}}/>}
-            </>}
+            {pending.action === "register" && pending.state === "failed" && (
+              <>
+                <Button
+                  label="Review register"
+                  click={() => open("roster", { id: pending.body.session })}
+                />
+                {online && (
+                  <Button
+                    label="Confirm and submit"
+                    click={() => {
+                      if (
+                        confirm(t("Confirm this update for your institution?"))
+                      )
+                        queue({ ...pending, state: "waiting" });
+                    }}
+                  />
+                )}
+              </>
+            )}
             {pending.state !== "sending" && (
               <Button
                 label="Discard pending submission"
@@ -767,14 +872,25 @@ function Shell({
     University: "Administration",
     Privacy: "Account",
   };
-  const navigation = me.role==="admin" ? [
-    ["Overview","Overview","Inbox"],["Academic management","Attendance","Timetable","University"],
-    ["People","Directory"],["Student success","Requests","Student services","Support"],
-    ["Reports","Reports","Insights"],["Governance","Connections","Audit","Privacy","Settings"]
-  ] : [];
-  for(const [title,first] of navigation)groups[first]=title;
-  if(navigation.length){delete groups.University; delete groups.Privacy}
-  const ordered=navigation.length?navigation.flatMap(g=>g.slice(1)).filter(k=>tabs.includes(k)):tabs;
+  const navigation =
+    me.role === "admin"
+      ? [
+          ["Overview", "Overview", "Inbox"],
+          ["Academic management", "Attendance", "Timetable", "University"],
+          ["People", "Directory"],
+          ["Student success", "Requests", "Student services", "Support"],
+          ["Reports", "Reports", "Insights"],
+          ["Governance", "Connections", "Audit", "Privacy", "Settings"],
+        ]
+      : [];
+  for (const [title, first] of navigation) groups[first] = title;
+  if (navigation.length) {
+    delete groups.University;
+    delete groups.Privacy;
+  }
+  const ordered = navigation.length
+    ? navigation.flatMap((g) => g.slice(1)).filter((k) => tabs.includes(k))
+    : tabs;
   return (
     <>
       <a className="skip" href="#app">
@@ -893,7 +1009,11 @@ function Shell({
           <div className="grid">{children}</div>
         </article>
         {me.role === "student" && (
-          <div className="studentDock" aria-label={t("Student shortcuts")}>
+          <div
+            className="studentDock"
+            role="navigation"
+            aria-label={t("Student shortcuts")}
+          >
             {[
               "Overview",
               "Timetable",
@@ -906,7 +1026,7 @@ function Shell({
                 <button
                   key={s}
                   aria-current={s === tab ? "page" : "false"}
-                  aria-label={t(i === 2 ? "Check in to class" : s)}
+                  aria-description={t(i === 2 ? "Check in to class" : s)}
                   onClick={() => go(s)}
                 >
                   <Icon size={18} />

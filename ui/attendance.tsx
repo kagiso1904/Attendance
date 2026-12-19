@@ -160,7 +160,14 @@ function Start({ slot, tutor = false }: { slot?: Row; tutor?: boolean }) {
           <Field label="Session title" name="label" />
         </>
       )}
-      {slot?.kind ? <><input type="hidden" name="kind" value={slot.kind}/><p>{t(slot.kind)}</p></> : <Kind initial={tutor?"Tutorial":"Lecture"}/>}
+      {slot?.kind ? (
+        <>
+          <input type="hidden" name="kind" value={slot.kind} />
+          <p>{t(slot.kind)}</p>
+        </>
+      ) : (
+        <Kind initial={tutor ? "Tutorial" : "Lecture"} />
+      )}
       <Field
         type="number"
         name="minutes"
@@ -257,6 +264,54 @@ export function Attendance() {
           />
         </Panel>
       )}
+      {data.overlaps && (
+        <Panel wide title="Overlapping classes">
+          <p>
+            {t(
+              "Check both registers with the student before making any correction.",
+            )}
+          </p>
+          <Table
+            head={[
+              "Student",
+              "University ID",
+              "Module",
+              "Date",
+              "Module",
+              "Date",
+            ]}
+            rows={data.overlaps
+              .slice(0, 25)
+              .map((r) => [
+                r.student,
+                r.campus_id || "—",
+                r.first_code,
+                date(r.starts_at),
+                r.second_code,
+                date(r.second_start),
+              ])}
+          />
+          <Pager name="overlaps" />
+        </Panel>
+      )}
+      {!!data.placements?.length && (
+        <Panel title="Placement">
+          <Table
+            head={["Module", "Term", "Sessions opened", "Session hours"]}
+            rows={data.placements.map((x) => [
+              x.code,
+              x.term,
+              x.classes,
+              x.hours,
+            ])}
+          />
+          <p>
+            {t(
+              "Session duration is an estimate. Your university must confirm placement hours.",
+            )}
+          </p>
+        </Panel>
+      )}
       <Panel title="Academic modules">
         <Table
           head={["Code", "Module", "Term", "Lecturer"]}
@@ -310,6 +365,10 @@ export function Attendance() {
                     </>
                   ) : (
                     <>
+                      <Button
+                        label="Attendance receipt"
+                        click={() => open("receipt", s)}
+                      />
                       {s.my_status === "absent" && !s.requested && (
                         <Button
                           label="Request an absence review"
@@ -422,8 +481,9 @@ function Projector({ row, close }: { row: Row; close: () => void }) {
   );
 }
 function Roster({ session, manual }: { session: string; manual: boolean }) {
-  const { me, draft,filters,data } = useSession();
-  const [find,search]=useState("");
+  const { me, draft, filters, data } = useSession();
+  const [find, search] = useState("");
+  const [chosen, choose] = useState<string[]>([]);
   const [rows, set] = useState<Row[]>(),
     [err, fail] = useState(""),
     [rev, refresh] = useState(0);
@@ -431,7 +491,8 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
     let stale = false;
     set(undefined);
     fail("");
-    api("roster", { session })
+    choose([]);
+    api("roster", { session, queuedBy: me.id })
       .then((r) => {
         if (!stale) set(r.roster);
       })
@@ -467,15 +528,32 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
               sessionStorage.setItem(
                 "edtDraft:" + me.id,
                 JSON.stringify({
-                  session,expires:Date.now()+3600000,
+                  session,
+                  expires: Date.now() + 3600000,
                   ids: new FormData(f).getAll("present"),
                 }),
               )
             }
           >
-            <label>{t("Find")}<input type="search" value={find} onChange={e=>search(e.target.value)}/></label>
+            <label>
+              {t("Find")}
+              <input
+                type="search"
+                value={find}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
             {remaining.map((x) => (
-              <label key={x.id} hidden={![x.name,x.campus_id].join(" ").toLowerCase().includes(find.trim().toLowerCase())} className="check">
+              <label
+                key={x.id}
+                hidden={
+                  ![x.name, x.campus_id]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(find.trim().toLowerCase())
+                }
+                className="check"
+              >
                 <input
                   type="checkbox"
                   name="present"
@@ -507,21 +585,111 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
       </p>
       <div className="actions">
         <Button label="Refresh" click={() => refresh(rev + 1)} />
-
       </div>
       <Table
         tools
-        head={["Student","University ID", "Email", "Status"]}
-        rows={rows.map((r) => [r.name,r.campus_id||"—", r.email, r.status])}
-        actions={(matrix,scope)=><div className="actions exportBar">
-          <span role="status">{t(scope)} · {t("Row count")} {matrix.length-1}</span>
-          {matrix.length>1 && <Button label="Export CSV" click={async()=>{
-            await api("export",{report:"Roster",format:"roster",scope,count:matrix.length-1,term:filters.term,queuedBy:me.id});
-            const item=data.sessions.find(s=>s.id===session);
-            await exportReport("csv","Roster",matrix,me,filters,scope,[item?.code||"",item?.label||"",session]);
-          }}/>}
-        </div>}
+        head={["Student", "University ID", "Email", "Status"]}
+        rows={rows.map((r) => [r.name, r.campus_id || "—", r.email, r.status])}
+        actions={(matrix, scope) => (
+          <div className="actions exportBar">
+            <span role="status">
+              {t(scope)} · {t("Row count")} {matrix.length - 1}
+            </span>
+            {matrix.length > 1 && (
+              <Button
+                label="Export CSV"
+                click={async () => {
+                  await api("export", {
+                    report: "Roster",
+                    format: "roster",
+                    scope,
+                    count: matrix.length - 1,
+                    term: filters.term,
+                    queuedBy: me.id,
+                  });
+                  const item = data.sessions.find((s) => s.id === session);
+                  await exportReport(
+                    "csv",
+                    "Roster",
+                    matrix,
+                    me,
+                    filters,
+                    scope,
+                    [item?.code || "", item?.label || "", session],
+                  );
+                }}
+              />
+            )}
+          </div>
+        )}
       />
+      <details>
+        <summary>{t("Bulk corrections")}</summary>
+        <Form
+          action="correct.batch"
+          extra={{ session }}
+          onEdit={(f) =>
+            choose(
+              new FormData(f)
+                .getAll("mark")
+                .map((v) => JSON.parse(String(v)).id),
+            )
+          }
+          submit="Save correction to the audit log"
+        >
+          <p>{t("Select up to 100 students.")}</p>
+          <label>
+            {t("Find")}
+            <input
+              type="search"
+              value={find}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          <div role="status">
+            <strong>
+              {t("Selected")} · {chosen.length}
+            </strong>
+            <p>
+              {rows
+                .filter((r) => chosen.includes(r.id))
+                .map((r) => r.name + " · " + (r.campus_id || r.email))
+                .join(", ")}
+            </p>
+          </div>
+          <div className="batchList">
+            {rows.map((r) => (
+              <label
+                className="check"
+                key={r.id}
+                hidden={
+                  ![r.name, r.campus_id, r.email]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(find.trim().toLowerCase())
+                }
+              >
+                <input
+                  type="checkbox"
+                  name="mark"
+                  value={JSON.stringify({
+                    id: r.id,
+                    status: r.status,
+                    stamp: r.stamp,
+                  })}
+                />
+                {r.name} · {r.campus_id || r.email} · {t(r.status)}
+              </label>
+            ))}
+          </div>
+          <Select
+            label="Status"
+            name="status"
+            list={["present", "late", "absent", "excused"]}
+          />
+          <Field name="reason" label="Reason" maxLength={500} />
+        </Form>
+      </details>
       <Form
         action="correct"
         extra={{ session }}
@@ -539,6 +707,85 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
         />
         <Field name="reason" label="Reason" maxLength={500} />
       </Form>
+    </>
+  );
+}
+function Receipt({ session }: { session: string }) {
+  const { me, filters } = useSession();
+  const [data, set] = useState<Row>();
+  const [error, fail] = useState("");
+  useEffect(() => {
+    let active = true;
+    api("receipt", { session, queuedBy: me.id })
+      .then((r) => {
+        if (active) set(r);
+      })
+      .catch((e) => {
+        if (active) fail(reason(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [session, me.id]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!data?.item) return <p role="status">{t("Please wait…")}</p>;
+  const { item, history } = data;
+  const captions: Record<string, string> = {
+    checkin: "Class check-in",
+    register: "Manual register",
+    correct: "Attendance correction",
+    "correct.batch": "Attendance correction",
+    "absence.review": "Review absence requests",
+  };
+  const records = history.map((r: Row) => [
+    date(r.created_at),
+    t(captions[r.action]),
+    t(r.status),
+  ]);
+  const head = ["Time", "Action", "Status"];
+  return (
+    <>
+      <h2>{t("Attendance receipt")}</h2>
+      <p>
+        {me.institution} · {me.name}
+      </p>
+      <p>
+        {item.code} · {item.label} · {date(item.starts_at)}
+      </p>
+      <p>
+        {t("Status")} · <strong>{t(item.status)}</strong>
+      </p>
+      <p>
+        {t("Record ID")} · {session}
+      </p>
+      <Table head={head} rows={records} />
+      <Button
+        label="Print / PDF"
+        click={async () => {
+          await api("export", {
+            format: "pdf",
+            report: "Attendance receipt",
+            queuedBy: me.id,
+          });
+          await exportReport(
+            "pdf",
+            "Attendance receipt",
+            [
+              head.map(t),
+              [
+                date(item.starts_at),
+                item.code + " · " + item.label,
+                t(item.status),
+              ],
+              ...records,
+            ],
+            me,
+            { ...filters, term: item.term },
+            "All",
+            [me.name, item.id],
+          );
+        }}
+      />
     </>
   );
 }
@@ -574,6 +821,7 @@ export function Detail({
           {t("Close")}
         </button>
       )}
+      {kind === "receipt" && <Receipt session={session} />}
       {kind === "qr" && <Projector row={row} close={close} />}
       {kind === "start" && (
         <>
@@ -596,7 +844,12 @@ export function Detail({
             extra={{ student: row.student_id, module: row.module_id }}
             submit="Save note"
           >
-            <Field label="Next review" name="due" type="date" required={false}/>
+            <Field
+              label="Next review"
+              name="due"
+              type="date"
+              required={false}
+            />
             <Field label="Private staff note" name="note" maxLength={500} />
             <Select label="State" name="state" list={["Open", "Resolved"]} />
           </Form>

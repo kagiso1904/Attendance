@@ -1622,7 +1622,7 @@ body:has(.hero) header .brand {
 @media print{
  body.printingReport #root{display:none!important}
  body.printingReport .printReport{display:table!important;width:100%;font:10pt sans-serif;color:black;table-layout:fixed}
- .printReport tr:nth-child(-n+2){font-weight:bold}
+ .printReport tr:first-child{font-weight:bold}
  .printReport td{white-space:normal;overflow-wrap:anywhere;padding:5px}
 }
 .handbook{background:#fbf9f2;color:#103b37;font:17px/1.65 system-ui,sans-serif;margin:0}
@@ -1631,3 +1631,21 @@ body:has(.hero) header .brand {
 .handbook h1{font-size:clamp(36px,6vw,62px)}
 .handbook h2{margin-top:1.6em;padding-top:.8em;border-top:1px solid #c2af7e}
 @media print{.handbook{font-size:10pt;background:white}.handbook main{width:100%;margin:0}}
+.batchList{max-height:35vh;overflow:auto;overscroll-behavior:contain;padding:6px 10px;border:1px solid var(--edge);border-radius:10px}
+.batchList .check{display:flex;gap:10px;border-bottom:1px solid var(--edge);padding:9px 5px;align-items:center;overflow-wrap:anywhere}
+.batchList .check:has(:checked){background:color-mix(in srgb,var(--accent) 12%,transparent)}
+#detail{overflow-wrap:anywhere}
+#detail .dataView{min-width:0}
+#detail:has(.batchList){width:min(94vw,820px)}
+.signed .nextSlot button.secondary{color:#153a37;background:var(--gold);padding:10px 12px}
+@media print{
+ .printingReport .printReport caption{text-align:left;color:black;line-height:1.6;font:600 12pt system-ui;padding:12px;overflow-wrap:anywhere}
+ .printReport tr{break-inside:avoid}
+}
+.pilotBrief{display:grid;grid-template-columns:1fr 1.2fr;gap:6vw;border-top:1px solid #234c3929;padding:40px 0 80px}
+.pilotBrief h2{font:500 clamp(29px,3.5vw,48px)/1.12 var(--serif);margin:10px 0 18px}
+.pilotBrief form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pilotBrief label{margin:0;overflow-wrap:anywhere;min-width:0}
+.pilotBrief input{margin-top:6px;background:white;color:#103b37}
+.pilotBrief button{grid-column:1/-1;max-width:100%;white-space:normal}
+@media(max-width:760px){.pilotBrief,.pilotBrief form{grid-template-columns:minmax(0,1fr)}}

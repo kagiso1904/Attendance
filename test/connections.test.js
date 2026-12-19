@@ -199,3 +199,29 @@ test("each translation row contains all five languages", () => {
   for (const row of catalogue)
     assert.equal(row.split("|").filter((s) => s.trim()).length, 5, row);
 });
+test("timetable review requires approval, term, known activity and timezone", async () => {
+  const sample = {
+    module_code: "101",
+    term: "2026",
+    kind: "Tutorial",
+    starts_at: "2026-03-12T10:00:00+02:00",
+    room: "A1",
+    private: "ignored",
+  };
+  const response = async () =>
+    Response.json({ classes: [sample, { ...sample, term: "2025" }] });
+  await assert.rejects(read(user, "Timetable", {}, response));
+  const plan = await read(user, "Timetable", envFor("Timetable"), response);
+  assert.equal(plan.reviewOnly, true);
+  assert.deepEqual(plan.rows, [
+    {
+      Module: "101",
+      Term: "2026",
+      Activity: "Tutorial",
+      Scheduled: "2026-03-12T08:00:00.000Z",
+      Venue: "A1",
+    },
+  ]);
+  sample.starts_at = "2026-03-12T10:00:00";
+  await assert.rejects(read(user, "Timetable", envFor("Timetable"), response));
+});

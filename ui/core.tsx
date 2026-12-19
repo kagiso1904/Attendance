@@ -114,6 +114,11 @@ export interface Dashboard {
   inbox: Row[];
   rules: Row[];
   cases: Row[];
+  overlaps?: Row[];
+  outcomes?: Row[];
+  placements?: Row[];
+  policies: Row[];
+  retention?: Row;
   executive: Row[];
   connections?: string[];
   activity: Row;
@@ -129,7 +134,9 @@ export type Filters = {
   logs?: number;
   requests?: number;
   cases?: number;
+  overlaps?: number;
   inbox?: number;
+  policies?: number;
 };
 export type Model = {
   me: Account;
@@ -396,6 +403,8 @@ export function Form({
         if (busy) return;
         const fd = new FormData(e.currentTarget),
           b: Row = { ...Object.fromEntries(fd), ...extra };
+        if (action === "correct.batch")
+          b.marks = fd.getAll("mark").map((value) => JSON.parse(String(value)));
         if (action === "register") b.ids = fd.getAll("present");
         set(true);
         fail("");
@@ -448,17 +457,25 @@ export function Button({
 export function Pager({
   name,
 }: {
-  name: "sessions" | "logs" | "users" | "requests" | "cases" | "inbox";
+  name:
+    | "sessions"
+    | "logs"
+    | "users"
+    | "requests"
+    | "cases"
+    | "inbox"
+    | "policies"
+    | "overlaps";
 }) {
   const { filters, filter, data } = useSession(),
     p = filters[name] || 0;
-  if (!p && data[name].length <= 25) return null;
+  if (!p && (data[name]?.length || 0) <= 25) return null;
   const page = (n: number) => filter({ ...filters, [name]: n });
   return (
     <div className="actions pages">
       {p > 0 && <Button label="Previous" click={() => page(p - 1)} />}
       {t("Page")} {p + 1}
-      {data[name].length > 25 && (
+      {(data[name]?.length || 0) > 25 && (
         <Button label="Next" click={() => page(p + 1)} />
       )}
     </div>
