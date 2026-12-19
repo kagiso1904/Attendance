@@ -17,3 +17,9 @@ for (const d of ["api", "lib", "scripts", "public"])
   }
 cp.execFileSync(process.execPath, ["--test"], { stdio: "inherit" });
 console.log("EdUTEND build verified");
+// Preview builds never use institutional credentials.
+if (process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production") {
+  cp.execFileSync(process.execPath, ["scripts/verify-db.js"], {
+    stdio: "inherit",
+  });
+}

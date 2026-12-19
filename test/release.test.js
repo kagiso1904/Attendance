@@ -1,0 +1,40 @@
+const test = require("node:test"),
+  assert = require("node:assert/strict");
+const { PGlite } = require("@electric-sql/pglite");
+const { release } = require("../scripts/verify-db");
+test("production upgrade, rollback on failure, authenticated workflows and safe reruns", async (t) => {
+  const c = new PGlite();
+  t.after(() => c.close());
+  const sql = require("node:fs").readFileSync("db/schema.sql", "utf8");
+  await c.exec(
+    sql.split("ALTER TABLE institutions")[0] +
+      "INSERT INTO institutions(name) VALUES('Existing campus'); COMMIT;",
+  );
+  await assert.rejects(
+    release(c, async (sql) => {
+      await c.exec(sql);
+      if (sql.includes("class_results"))
+        throw Error("intentional interruption");
+    }),
+    /intentional interruption/,
+  );
+  assert.equal(
+    (await c.query("SELECT to_regclass('public.revisions') AS name")).rows[0]
+      .name,
+    null,
+  );
+  assert.deepEqual(await release(c, (sql) => c.exec(sql)), {
+    installed: false,
+    legacy: false,
+  });
+  assert.deepEqual(await release(c, (sql) => c.exec(sql)), {
+    installed: true,
+    legacy: false,
+  });
+  assert.equal(
+    (await c.query("SELECT name FROM edutend_before_v3.institutions")).rows[0]
+      .name,
+    "Existing campus",
+  );
+  assert.equal((await c.query("SELECT * FROM users")).rows.length, 0);
+});
