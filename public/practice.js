@@ -190,6 +190,11 @@ async function practice(action, b) {
     sample.inbox.find((x) => x.id === b.notice).seen = true;
     return {};
   }
+  if (action === "identity") {
+    sample.brand.portal_title = b.title;
+    if (b.remove === "yes" || b.logo) sample.brand.emblem = b.logo;
+    return {};
+  }
   if (action === "brand") {
     sample.brand = {
       ...sample.brand,
