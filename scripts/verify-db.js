@@ -123,7 +123,7 @@ async function rehearsal(c) {
     if (previous) require.cache[path] = previous;
   }
 }
-async function release(c, exec = (sql) => c.query(sql)) {
+async function release(c, exec = (sql) => c.query(sql), appRole) {
   let step = "begin";
   await c.query("BEGIN");
   try {
@@ -171,6 +171,17 @@ async function release(c, exec = (sql) => c.query(sql)) {
       }
       step = "upgrade";
       await exec(schema);
+      if (appRole) {
+        step = "runtime-tables";
+        const role = (
+          await c.query("SELECT quote_ident($1::text) AS name", [appRole])
+        ).rows[0].name;
+        await c.query("GRANT SELECT ON revisions,class_results TO " + role);
+        await c.query(
+          "GRANT SELECT,INSERT ON roster_members,followups TO " + role,
+        );
+        await c.query("GRANT SELECT,INSERT,UPDATE ON timetable TO " + role);
+      }
       step = "compare";
       for (const t of tables) {
         const key = ["enrolments", "attendance"].includes(t)
@@ -214,12 +225,59 @@ async function release(c, exec = (sql) => c.query(sql)) {
     throw error;
   }
 }
+function migrationURL(runtime, direct) {
+  const url = new URL(runtime),
+    admin = new URL(direct);
+  const normal = (host) => host.replace(/-pooler\./, ".");
+  if (
+    !url.hostname.endsWith(".neon.tech") ||
+    normal(url.hostname) !== normal(admin.hostname) ||
+    url.port !== admin.port ||
+    !url.pathname.slice(1)
+  )
+    throw Object.assign(Error("Neon endpoint mismatch"), {
+      phase: "target-check",
+    });
+  admin.pathname = url.pathname;
+  return admin.href;
+}
 async function main() {
   const pool = database.db();
+  let owner;
   try {
     const client = await pool.connect();
     try {
-      const result = await release(client);
+      const runtime = (
+        await client.query(
+          "SELECT current_database() AS name,current_user AS role,'public.institutions'::regclass::oid AS marker,has_schema_privilege(current_user,'public','CREATE') AS ddl,to_regclass('public.revisions') IS NOT NULL AS upgraded",
+        )
+      ).rows[0];
+      let result;
+      if (runtime.ddl || runtime.upgraded) result = await release(client);
+      else {
+        const connectionString = migrationURL(
+          process.env.EDUTEND_DATABASE_URL || process.env.DATABASE_URL,
+          process.env.DATABASE_URL_UNPOOLED,
+        );
+        owner = new (require("pg").Client)({
+          connectionString,
+          connectionTimeoutMillis: 8000,
+        });
+        await owner.connect();
+        const target = (
+          await owner.query(
+            "SELECT current_database() AS name,'public.institutions'::regclass::oid AS marker",
+          )
+        ).rows[0];
+        assert.equal(target.name, runtime.name);
+        assert.equal(target.marker, runtime.marker);
+        console.log(
+          "EdUTEND migration endpoint and database identity verified",
+        );
+        result = await release(owner, undefined, runtime.role);
+        // Recheck the committed schema through the normal application connection.
+        await release(client);
+      }
       console.log(
         result.installed
           ? "EdUTEND v3 already installed"
@@ -237,10 +295,11 @@ async function main() {
       client.release();
     }
   } finally {
+    if (owner) await owner.end();
     await pool.end();
   }
 }
-module.exports = { release };
+module.exports = { release, migrationURL };
 if (require.main === module)
   main().catch((error) => {
     console.error(

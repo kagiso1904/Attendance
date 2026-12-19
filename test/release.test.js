@@ -38,3 +38,12 @@ test("production upgrade, rollback on failure, authenticated workflows and safe 
   );
   assert.equal((await c.query("SELECT * FROM users")).rows.length, 0);
 });
+test("owner connection must use the configured EdUTEND Neon endpoint and database", () => {
+  const { migrationURL } = require("../scripts/verify-db");
+  const app = "postgres://ep-unit-pooler.region.neon.tech/attendance";
+  const direct = "postgres://ep-unit.region.neon.tech/default";
+  assert.equal(new URL(migrationURL(app, direct)).pathname, "/attendance");
+  assert.throws(() =>
+    migrationURL(app, "postgres://ep-other.region.neon.tech/default"),
+  );
+});
