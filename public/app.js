@@ -1,3 +1,27 @@
+function navIcon(tab) {
+  const paths = {
+    Overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+    Attendance: "M8 4H4v17h16V4h-4M8 2h8v5H8zM8 14l3 3 5-6",
+    Timetable: "M3 5h18v16H3zM3 10h18M8 2v6M16 2v6M7 14h3M14 14h3M7 17h3",
+    Requests: "M5 3h10l4 4v14H5zM14 3v6h5M8 13h8M8 17h5",
+    Support: "M12 21L3 12C-2 4 8 1 12 7C16 1 26 4 21 12Z",
+    Reports: "M3 3v18h18M8 17v-6M13 17V5M18 17V8",
+    Directory:
+      "M3 20v-2a6 6 0 0 1 12 0v2M9 10a4 4 0 1 1 0-8a4 4 0 1 1 0 8M16 3q7 3 0 7M17 13q5 1 4 7",
+    Audit: "M4 8a9 9 0 1 1-1 7M3 3v6h6M12 7v6l4 2",
+    Settings: "M3 6h8M15 6h6M3 17h3M10 17h11M11 4h4v4h-4zM6 15h4v4H6z",
+  };
+  return (
+    '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" fill="none"><path d="' +
+    paths[tab] +
+    '"/></svg>'
+  );
+}
+document.querySelector("#reveal").onclick = (ev) => {
+  const field = document.querySelector("#password");
+  field.type = field.type === "password" ? "text" : "password";
+  ev.currentTarget.textContent = field.type === "password" ? "Show" : "Hide";
+};
 const app = document.querySelector("#app"),
   notice = document.querySelector("#notice"),
   identity = document.querySelector("#identity");
@@ -71,8 +95,8 @@ const form = (id, html, label) =>
   label +
   "</button></form>";
 const table = (head, body) =>
-  '<div class="scroll"><table><thead><tr>' +
-  head.map((x) => "<th>" + e(x) + "</th>").join("") +
+  '<div class="scroll" tabindex="0"><table><thead><tr>' +
+  head.map((x) => '<th scope="col">' + e(x) + "</th>").join("") +
   "</tr></thead><tbody>" +
   body.join("") +
   "</tbody></table></div>";
@@ -93,7 +117,7 @@ const button = (action, id, label) =>
   '">' +
   e(label) +
   "</button>";
-const blank = '<p class="muted">No records yet.</p>';
+const blank = '<p class="empty">No records for this selection.</p>';
 function stopCamera() {
   cancelAnimationFrame(scanFrame);
   if (stream) stream.getTracks().forEach((t) => t.stop());
@@ -106,11 +130,12 @@ function stopQr() {
 }
 async function load() {
   me = await api("me");
+  document.querySelector("#health")?.remove();
   identity.innerHTML =
     "<span>" +
     e(me.name) +
     " · " +
-    e(me.role) +
+    e(me.role === "admin" ? "Administrator" : me.role) +
     '</span><button class="secondary" data-click="logout">Sign out</button>';
   if (me.must_change) {
     app.className = "dashboard";
@@ -196,8 +221,8 @@ function render() {
   );
   let html =
     '<aside><p class="eyebrow">' +
-    e(me.role) +
-    "</p><nav>" +
+    e(me.role === "admin" ? "Administrator" : me.role) +
+    '</p><nav aria-label="Workspace">' +
     tabs
       .map(
         (t) =>
@@ -206,13 +231,16 @@ function render() {
           '" aria-current="' +
           (tab === t ? "page" : "false") +
           '">' +
+          navIcon(t) +
           t +
           "</button>",
       )
       .join("") +
     "</nav></aside><article>" +
     (demo
-      ? '<p class="demo">Practice workspace · Fictional data · Use DEMO to check in · Reload to reset</p>'
+      ? '<p class="demo">Sample campus · Fictional records' +
+        (staff ? "" : " · Use DEMO to check in") +
+        '<a href="/">Exit demo</a></p>'
       : "") +
     '<div class="topline"><div><p class="eyebrow">' +
     e(me.institution) +
@@ -232,47 +260,66 @@ function render() {
         '<p class="wide demo">' +
         data.activity.legacy +
         " historical rosters reconstructed from enrolment data. Check records before using percentages.</p>";
-    html +=
-      '<div class="actions wide">' +
-      button("tab", "Attendance", data.activity.active + " active classes") +
-      button("tab", "Requests", data.pending + " pending requests") +
-      (risk.length
-        ? button(
-            "tab",
-            staff ? "Support" : "Reports",
-            staff ? "Review flags" : "Check your progress",
-          )
-        : "") +
-      "</div>";
-
-    html +=
-      '<div class="metrics wide"><div class="metric">Attendance<strong>' +
-      percent(tot.hits, tot.total) +
-      "</strong>Target " +
-      data.target +
-      '%</div><div class="metric">Modules<strong>' +
-      modules.length +
-      "</strong>" +
-      e(filters.term || "All terms") +
-      '</div><div class="metric">' +
-      (staff ? "Review flags" : "Below target or flagged") +
-      "<strong>" +
-      risk.length +
-      "</strong>Student–module pairs</div></div>";
-    html += panel(
-      staff ? "Upcoming teaching" : "Your next class",
-      "<p>" +
-        e(
-          data.schedule
-            .filter((s) => new Date(s.starts_at) > new Date())
-            .map(
-              (s) => s.code + " · " + date(s.starts_at) + " · " + s.room,
-            )[0] || "No upcoming classes scheduled.",
-        ) +
-        "</p>" +
-        button("tab", "Attendance", staff ? "Open attendance" : "Check in") +
-        button("tab", "Timetable", "Timetable"),
+    const upcoming = data.schedule.find(
+      (s) => new Date(s.starts_at) > new Date(),
     );
+    const metrics = [
+      [
+        "Attendance",
+        percent(tot.hits, tot.total),
+        "Target " + data.target + "%",
+        "Reports",
+      ],
+      [
+        "Active classes",
+        data.activity.active,
+        staff ? "Manage sessions" : "Check in",
+        "Attendance",
+      ],
+      ["Requests", data.pending, "Awaiting review", "Requests"],
+      [
+        staff ? "Review flags" : "Modules to review",
+        risk.length,
+        staff ? "Student–module pairs" : "View progress",
+        staff ? "Support" : "Reports",
+      ],
+    ];
+    html +=
+      '<div class="metrics wide">' +
+      metrics
+        .map(
+          ([label, value, hint, to]) =>
+            '<button class="metric" data-click="tab" data-id="' +
+            to +
+            '">' +
+            label +
+            "<strong>" +
+            e(value) +
+            "</strong><small>" +
+            e(hint) +
+            "</small></button>",
+        )
+        .join("") +
+      "</div>";
+    html +=
+      '<section class="panel next"><h2>' +
+      (staff ? "Next scheduled class" : "Your next class") +
+      "</h2>" +
+      (upcoming
+        ? '<p class="course">' +
+          e(upcoming.code) +
+          " · " +
+          e(upcoming.label) +
+          "</p><p>" +
+          e(date(upcoming.starts_at)) +
+          " · " +
+          e(upcoming.room) +
+          "</p>"
+        : "<p>No upcoming classes scheduled for this term.</p>") +
+      '<div class="actions">' +
+      button("tab", "Attendance", staff ? "Open attendance" : "Check in") +
+      button("tab", "Timetable", "Timetable") +
+      "</div></section>";
     html += panel(
       "Monthly attendance",
       data.trends
@@ -280,7 +327,12 @@ function render() {
         .map(
           (t) =>
             '<div class="bar">' +
-            e(t.month) +
+            e(
+              new Date(t.month + "-01T12:00:00Z").toLocaleDateString("en-ZA", {
+                month: "short",
+                year: "numeric",
+              }),
+            ) +
             '<progress max="' +
             (t.total || 1) +
             '" value="' +
@@ -375,7 +427,7 @@ function render() {
       );
       html +=
         panel(
-          "Attendance calendar · current history page",
+          "Class attendance history",
           Object.entries(days)
             .map(
               ([day, list]) =>
@@ -394,16 +446,23 @@ function render() {
       "Academic calendar",
       data.schedule.length
         ? table(
-            ["Module", "Scheduled", "Class", "Room", ""],
+            [
+              "Module",
+              "Scheduled",
+              "Class",
+              "Room",
+              ...(staff ? ["Action"] : []),
+            ],
             data.schedule.map(
               (t) =>
                 "<tr>" +
                 [t.code, date(t.starts_at), t.label, t.room]
                   .map(cell)
                   .join("") +
-                "<td>" +
-                (staff ? button("start", t.id, "Start class") : "") +
-                "</td></tr>",
+                (staff
+                  ? "<td>" + button("start", t.id, "Start class") + "</td>"
+                  : "") +
+                "</tr>",
             ),
           )
         : blank,
@@ -440,7 +499,7 @@ function render() {
             "Missed of 3",
             "Late of 5",
             "Decline",
-            "",
+            "Action",
           ],
           risk.map(
             (r) =>
@@ -465,7 +524,7 @@ function render() {
     html += panel(
       "Intervention history",
       table(
-        ["Student", "Module", "Date", "Note", "State", ""],
+        ["Student", "Module", "Date", "Note", "State", "Action"],
         data.notes.map(
           (n) =>
             "<tr>" +
@@ -793,6 +852,11 @@ function render() {
   app.innerHTML =
     html +
     '<section class="panel wide" id="detail" hidden></section></div></article>';
+  const nav = app.querySelector("nav");
+  const current = nav.querySelector('[aria-current="page"]');
+  nav.scrollLeft =
+    current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+  document.title = tab + " | EdUTEND";
 }
 async function showQR(id) {
   stopQr();
@@ -847,7 +911,12 @@ function detail(html) {
   d.classList.remove("hall");
   d.hidden = false;
   d.innerHTML = html;
-  d.scrollIntoView({ behavior: "smooth", block: "start" });
+  d.scrollIntoView({
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+    block: "start",
+  });
   return d;
 }
 async function roster(id) {
@@ -947,7 +1016,11 @@ document.addEventListener("submit", async (ev) => {
   const target = ev.target;
   if (target.id !== "login" && !target.dataset.action) return;
   ev.preventDefault();
-  const btn = target.querySelector("button");
+  const btn = target.querySelector("button:not([type=button])");
+  const errorBox = target.querySelector("#login-error");
+  if (errorBox) errorBox.textContent = "";
+  const original = btn.innerHTML;
+  btn.textContent = "Please wait…";
   btn.disabled = true;
   try {
     const b = Object.fromEntries(new FormData(target));
@@ -984,8 +1057,10 @@ document.addEventListener("submit", async (ev) => {
     if (action === "session.create") await showQR(r.id);
     if (action === "correct") await roster(b.session);
   } catch (err) {
-    msg(err.message);
+    if (errorBox) errorBox.textContent = err.message;
+    else msg(err.message);
   } finally {
+    btn.innerHTML = original;
     btn.disabled = false;
   }
 });
@@ -1142,6 +1217,7 @@ if (!demo)
   fetch("/api")
     .then(async (r) => {
       const h = document.querySelector("#health");
+      if (h) h.classList.toggle("online", r.ok);
       if (h)
         h.textContent = r.ok
           ? "Attendance service online"
@@ -1152,7 +1228,7 @@ if (!demo)
       if (info.setupAvailable && login) {
         login.insertAdjacentHTML(
           "beforeend",
-          '<hr><h2>First administrator setup</h2><p class="muted">Use your one-time setup code to register the first institution and administrator. No public registration is available.</p>' +
+          '<details><summary>First administrator setup</summary><p class="muted">Use your one-time setup code to register the first institution and administrator. No public registration is available.</p>' +
             form(
               "setup",
               field("Setup code", "setup_code", "password") +
@@ -1166,7 +1242,8 @@ if (!demo)
                   'minlength="12" maxlength="128" autocomplete="new-password"',
                 ),
               "Activate institution",
-            ),
+            ) +
+            "</details>",
         );
       }
     })

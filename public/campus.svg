@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 420" fill="none" stroke="#dbbd80" stroke-width="1.2" stroke-linejoin="round">
+<defs>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="5" height="5"><path d="M0 5L5 0" stroke-width=".6"/></pattern>
+<pattern id="brick" patternUnits="userSpaceOnUse" width="18" height="10"><path d="M0 0H18M0 5H18M3 0V5M12 5V10" opacity=".34" stroke-width=".6"/></pattern>
+<g id="bay"><path d="M0 322V189H50V322M4 198H46M4 201H46M4 317V257A21 21 0 0 1 46 257V317M9 317V258A16 16 0 0 1 41 258V317M4 258H11M39 258H46M4 266H9M41 266H46M13 232V206H37V232ZM16 232V209H34V232M25 209V231M16 220H34"/><path d="M12 317V260Q25 232 38 260V317Z" fill="url(#hatch)" stroke-width=".7"/><path d="M25 248V316M12 262H38M12 267H38M12 303H38"/></g>
+<g id="wing"><path d="M0 320V180L20 137H294V320Z" fill="#0a3437"/><path d="M0 180L20 137H294V180Z" fill="url(#hatch)"/><path d="M0 181H294M0 185H294M0 190H294M0 321H294M0 327H294"/><use xlink:href="#bay"/><use xlink:href="#bay" x="50"/><use xlink:href="#bay" x="100"/><use xlink:href="#bay" x="150"/><use xlink:href="#bay" x="200"/><use xlink:href="#bay" x="250"/></g>
+<g id="pillar"><path d="M0 220H22V225H19V229H17L19 316H22V322H0V316H3L5 229H3V225H0Z" fill="#0a3437"/><path d="M3 225H19M5 229H17M3 316H19M4 312H18M8 232L7 312M11 232V312M14 232L15 312" stroke-width=".9"/></g>
+<g id="tree" fill="#0a3437"><path d="M0 340L-2 299Q-16 316 -17 289Q-26 272 -12 239Q-10 196 0 168Q11 181 12 236Q32 293 5 300L4 340Z"/><path d="M0 195V298M0 278L-11 256M0 256L7 222M0 290L14 254M0 239L-6 224M0 301L-15 281" stroke-width=".8"/></g>
+</defs>
+<circle cx="609" cy="111" r="71" stroke-width="1"/><circle cx="609" cy="111" r="64" fill="url(#hatch)" opacity=".65"/>
+<g stroke="#91afa0" opacity=".77"><path d="M-10 95L54 115L121 90L154 101L228 62L250 66L279 53L365 108L450 129L497 97L527 112L568 96L622 124L698 74L727 85L803 38L834 47V305H-10Z" fill="#0b3539"/><path d="M0 140L82 128L121 90L96 133L159 117L228 62L180 129L280 53L256 91L275 82L235 145M265 143L293 90L334 116M486 147L568 96L546 130L695 80L647 129L803 38L764 94L828 63M700 101L664 137L820 86M0 79H115M140 53H225M590 22H743M522 34H575M40 70H166M671 39H745" stroke-width=".8"/></g>
+<use xlink:href="#wing" x="-18"/><use xlink:href="#wing" transform="translate(838) scale(-1 1)"/>
+<path fill="#0a3437" d="M349 163V85L342 79H350Q350 38 404 25L410 3L416 25Q470 38 470 79H478L471 85V163Z"/>
+<path d="M344 79H477M349 86H471M350 90H470M350 143H470M353 139H467M404 25Q374 43 375 79M405 26Q395 49 398 79M414 26Q425 49 422 79M415 26Q447 43 445 79M361 52H459M356 62H464M355 70H465M355 96H465M357 133V113A10 10 0 0 1 377 113V133ZM443 133V113A10 10 0 0 1 463 113V133Z"/>
+<circle cx="410" cy="118" r="19"/><circle cx="410" cy="118" r="16"/><path d="M401 111L410 118L418 108"/>
+<path d="M264 322V191L410 147L556 191V322Z" fill="#0a3437"/><path d="M264 217H556V322H264Z" fill="url(#brick)"/>
+<path d="M244 201L410 141L576 201V207H244ZM260 201L410 149L560 201ZM286 197L410 156L534 197ZM252 208H568V221H252ZM256 212H564M257 217H563" fill="#0a3437"/>
+<circle cx="410" cy="180" r="13"/><path d="M410 170L413 177L420 180L413 183L410 190L407 183L400 180L407 177Z"/>
+<use xlink:href="#pillar" x="264"/><use xlink:href="#pillar" x="313"/><use xlink:href="#pillar" x="362"/><use xlink:href="#pillar" x="436"/><use xlink:href="#pillar" x="485"/><use xlink:href="#pillar" x="534"/>
+<path d="M388 322V268A22 22 0 0 1 432 268V322ZM393 322V268A17 17 0 0 1 427 268V322M410 251V322M393 269H427M393 274H427M393 306H427M262 323H558V328H262ZM251 328H569V333H251ZM241 333H579V338H241ZM231 338H589V343H231Z" fill="#0a3437"/>
+<use xlink:href="#tree" x="40"/><use xlink:href="#tree" x="89" y="-13"/><use xlink:href="#tree" x="212"/><use xlink:href="#tree" x="610"/><use xlink:href="#tree" x="743" y="-13"/><use xlink:href="#tree" x="790"/>
+<path d="M0 344H820M0 350H820M340 350L210 420M480 350L610 420M0 363H295M0 373H191M507 357H820M554 374H810M643 389H820M90 395H210M0 401H168M270 383H550M307 363H513M245 404H575" opacity=".65"/>
+</svg>

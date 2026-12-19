@@ -1,7 +1,10 @@
-const version = "edt-shell-v3.1";
+const version = "edt-shell-v3.2";
 const shell = [
   "/",
   "/style.css",
+  "/campus.svg",
+  "/vendor/public-sans.woff2",
+  "/vendor/source-serif-4.woff2",
   "/app.js",
   "/practice.js",
   "/reports.js",

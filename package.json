@@ -12,6 +12,8 @@
     "db:admin": "node --env-file-if-exists=.env scripts/manage.js admin"
   },
   "dependencies": {
+    "@fontsource-variable/public-sans": "5.3.1",
+    "@fontsource-variable/source-serif-4": "5.3.2",
     "fflate": "0.8.2",
     "jsqr": "1.4.0",
     "pg": "8.16.3",
