@@ -73,7 +73,7 @@ export function sheet(data: Dashboard, reportType: string): Cell[][] {
       "Target",
       "Attended",
       "Eligible",
-      "Rate",
+      "Attendance rate",
       "Needed",
     ],
     ...data.report.map((r) => [
@@ -167,7 +167,7 @@ export async function exportReport(
   ]);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "EdUTEND-" + reportType + "." + type;
+  a.download = "EdUTEND-" + t(reportType) + "." + type;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

@@ -49,7 +49,7 @@ with sync_playwright() as p:
    page.context.set_offline(False)
    page.wait_for_selector('#pendingSync',state='detached')
    click('Manual register')
-   page.get_by_text('All marks recorded.').wait_for()
+   page.get_by_text('All attendance records are complete.').wait_for()
    page.locator("#detail .closeDetail").click()
   for code,title in [('af','Oorsig'),('st','Kakaretso'),('zu','Isifinyezo'),('xh','Isishwankathelo'),('en','Overview')]:
    page.select_option('#locale',code)

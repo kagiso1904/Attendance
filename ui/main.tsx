@@ -400,7 +400,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
         sessionStorage.removeItem(draftKey);
         sessionStorage.removeItem(claimKey);
         localStorage.removeItem("edtSchedule");
-        notify(t("Saved schedule and draft removed"));
+        notify(t("Saved timetable and drafts cleared"));
         return;
       case "offline":
         localStorage.setItem(
@@ -412,7 +412,9 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
           ),
         );
         notify(
-          t("Timetable saved. Open Offline timetable from the sign-in page."),
+          t(
+            "Timetable saved. Select View offline timetable on the sign-in page.",
+          ),
         );
         return;
       case "claim":
@@ -451,7 +453,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       case "checkin":
         if (!navigator.onLine)
           throw Error(
-            "Offline. No attendance recorded. Ask your lecturer to use the manual register, or send a review request when online.",
+            "You are offline. Your attendance has not been recorded. Ask your lecturer to use the manual register or request a review when you reconnect.",
           );
         break;
       case "register":
@@ -533,7 +535,18 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     }
     if (action === "correct" || action === "session.close")
       display({ kind: "roster", row: { id: b.session } });
-    notify(t("Saved successfully"));
+    const confirmation: Record<string, string> = {
+      announce: "Announcement sent",
+      schedule: "Class scheduled",
+      request: "Request submitted",
+      absence: "Review requested",
+      "absence.review": "Decision saved",
+      "session.cancel": "Cancelled class",
+      register: "Register submitted",
+      "session.close": "Session closed",
+      signoutOthers: "Other sign-ins ended",
+    };
+    notify(t(confirmation[action] || "Saved successfully"));
     await load(
       action === "session.create" ? { ...filters, sessions: 0 } : filters,
     );
@@ -572,7 +585,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     [
       "Attendance",
       percent(totals?.hits, totals?.total),
-      "Default target " + data.target + "%",
+      t("Default target") + " " + data.target + "%",
       "Reports",
     ],
     [
@@ -581,11 +594,16 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       staff ? "Manage sessions" : "Check in",
       "Attendance",
     ],
-    ["Requests", String(data.pending), "Awaiting review", "Requests"],
+    ["Absence requests", String(data.pending), "Awaiting review", "Requests"],
     [
-      staff ? "Review flags" : "Modules to review",
-      String(data.report.filter(risk).length),
-      staff ? "Activity rules" : "View progress",
+      staff ? "Attendance alerts" : "Modules to review",
+      String(
+        staff
+          ? data.report.filter(risk).length
+          : new Set(data.report.filter(risk).map((r) => r.module_id || r.code))
+              .size,
+      ),
+      staff ? "Review attendance" : "View progress",
       staff ? "Support" : "Reports",
     ],
   ];
@@ -835,11 +853,20 @@ function Shell({
                 <button
                   key={s}
                   aria-current={s === tab ? "page" : "false"}
+                  aria-label={t(i === 2 ? "Check in to class" : s)}
                   onClick={() => go(s)}
                 >
                   <Icon size={18} />
                   <span>
-                    {t(["Home", "Schedule", "Check in", "Messages", "Help"][i])}
+                    {t(
+                      [
+                        "Home",
+                        "Class times",
+                        lang() === "en" ? "Check in" : "Record",
+                        "Messages",
+                        "Help",
+                      ][i],
+                    )}
                   </span>
                 </button>
               );

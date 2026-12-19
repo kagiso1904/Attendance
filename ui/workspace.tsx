@@ -31,7 +31,7 @@ import {
   getCoreRowModel,
 } from "@tanstack/react-table";
 
-import { t, locale, Model, noticeText } from "./core";
+import { t, calendarText, Model, noticeText } from "./core";
 function Sheet({ m }: { m: Model }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState("Inbox");
@@ -160,14 +160,13 @@ function Overview({ m }: { m: Model }) {
   const next = m.data.schedule
     .filter((s) => Date.parse(s.starts_at) > Date.now())
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
-  const day = new Date().toLocaleDateString(locale(), {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "Africa/Johannesburg",
-  });
+  const day = calendarText(Date.now(), "day");
   const main = admin ? "Insights" : "Attendance";
-  const target = admin ? "Insights" : student ? "Check in" : "Open attendance";
+  const target = admin
+    ? "Insights"
+    : student
+      ? "Check in"
+      : "Manage attendance";
   const [compact, setCompact] = useState(
     localStorage.getItem("edtCompact:" + m.me.id) === "1",
   );
@@ -180,7 +179,7 @@ function Overview({ m }: { m: Model }) {
             {day}
           </small>
           <h2 translate="no">
-            {t("Welcome")}, {m.me.name.split(" ")[0]}
+            {t("Welcome")}, {m.me.name.trim()}
           </h2>
           <p>
             {t(
@@ -197,8 +196,10 @@ function Overview({ m }: { m: Model }) {
               {student ? <QrCode size={18} /> : <ArrowUpRight size={18} />}
               {t(target)}
             </button>
-            <button onClick={() => m.go(admin ? "Requests" : "Timetable")}>
-              {t(admin ? "Requests" : "Timetable")}
+            <button
+              onClick={() => m.go(admin ? "Student services" : "Timetable")}
+            >
+              {t(admin ? "Student services" : "Timetable")}
             </button>
           </div>
         </div>
@@ -207,10 +208,10 @@ function Overview({ m }: { m: Model }) {
             <>
               <small>{t("Awaiting review")}</small>
               <strong>
-                {t("Requests")} · {m.metrics[2][1]}
+                {t("Absence requests")} · {m.metrics[2][1]}
               </strong>
-              <button onClick={() => m.go("Student services")}>
-                {t("Review cases")} <ArrowRight size={16} />
+              <button onClick={() => m.go("Requests")}>
+                {t("Review absence requests")} <ArrowRight size={16} />
               </button>
             </>
           ) : (
@@ -233,7 +234,11 @@ function Overview({ m }: { m: Model }) {
                   )}
                 </>
               ) : (
-                <p>{t("No upcoming classes scheduled for this term.")}</p>
+                <p>
+                  {t(
+                    "No upcoming classes are scheduled for the selected period.",
+                  )}
+                </p>
               )}
             </>
           )}
@@ -276,10 +281,7 @@ function Trend({ m }: { m: Model }) {
     x: rows.length === 1 ? 240 : 24 + (432 * i) / (rows.length - 1),
     y: 151 - 1.32 * (row.total ? (100 * row.hits) / row.total : 0),
     pct: row.total ? Math.round((100 * row.hits) / row.total) + "%" : "—",
-    label: new Date(row.month + "-01T12:00:00Z").toLocaleDateString(locale(), {
-      month: "short",
-      year: "2-digit",
-    }),
+    label: calendarText(row.month + "-01T12:00:00Z", "month"),
   }));
   const path = points
     .map((p, i) => (i ? "L" : "M") + p.x + " " + p.y)
@@ -290,16 +292,19 @@ function Trend({ m }: { m: Model }) {
       <div className="sheetHead">
         <h2>{t("Monthly attendance")}</h2>
         <div className="periods">
+          <span>{t("Months")}</span>
           {[3, 6, 12].map((n) => (
             <button
               key={n}
               aria-pressed={period === n}
+              aria-label={t("Last # months").replace("#", String(n))}
+              title={t("Last # months").replace("#", String(n))}
               onClick={() => {
                 setPeriod(n);
                 setActive(-1);
               }}
             >
-              {n}M
+              {n}
             </button>
           ))}
         </div>
@@ -480,7 +485,7 @@ function DataView({
             <tr>
               <th className="checkCell">
                 <input
-                  aria-label={t("Select page")}
+                  aria-label={t("Select all rows on this page")}
                   type="checkbox"
                   checked={model.getIsAllPageRowsSelected()}
                   onChange={model.getToggleAllPageRowsSelectedHandler()}
@@ -518,15 +523,7 @@ function DataView({
                 </td>
                 {r.getVisibleCells().map((c) => (
                   <td key={c.id} translate="no">
-                    {[
-                      "Role",
-                      "Status",
-                      "Decision",
-                      "State",
-                      "Activity",
-                    ].includes(head[Number(c.column.id.slice(1))] || "")
-                      ? t(String(c.getValue()))
-                      : String(c.getValue())}
+                    {String(c.getValue())}
                   </td>
                 ))}
               </tr>

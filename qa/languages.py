@@ -1,5 +1,7 @@
 from fixtures import visit,navigate
-import os
+import os, csv
+from pathlib import Path
+catalogue={r.split('|')[0]:r.split('|') for r in Path('ui/strings.ts').read_text().split(chr(96))[1].splitlines()}
 from playwright.sync_api import sync_playwright
 labels={
  "en":("Sign in","Show password","Hide password"),
@@ -19,6 +21,8 @@ with sync_playwright() as p:
         visit(page,role)
         page.wait_for_selector("nav" if role else "#login",state="attached")
         for lang in ["zu","xh","st","af","en"]:
+            index=['en','zu','xh','st','af'].index(lang)
+            def tr(key):return catalogue[key][index]
             if role:
                 page.select_option("#locale",lang)
             else:
@@ -53,6 +57,27 @@ with sync_playwright() as p:
             for tab in tabs or ["login"]:
                 if role:
                     navigate(page,page.locator('nav [data-id="'+tab+'"]').get_attribute('aria-label'))
+                    assert page.locator(".topline h1").text_content()==tr(tab),(role,lang,tab)
+                    if tab=="Overview":
+                        if role=="lecturer":assert "Dr Sam Kriel" in page.locator(".welcome h2").inner_text()
+                        assert page.locator(".periods span").inner_text()==tr("Months")
+                        assert page.locator(".periods button").first.get_attribute("aria-label")==tr("Last # months").replace("#","3")
+                        assert ["Nov 26","Nov 26","Nov 26","Pud 26","Nov 26"][index] in page.locator(".trendVal").inner_text()
+                        if role=="admin":
+                            page.locator(".nextSlot button").click()
+                            assert page.locator(".topline h1").text_content()==tr("Requests")
+                    if tab=="Directory":
+                        page.locator(".dataView input[type=search]").first.fill(tr("Lecturer"))
+                        assert page.locator(".dataView tbody tr").count()==1
+                        assert tr("Lecturer") in page.locator(".dataView tbody").inner_text()
+                    if tab=="Reports":
+                        page.select_option("#reportType","Individual")
+                        with page.expect_download() as result:
+                            page.get_by_role("button",name="CSV",exact=True).first.click()
+                        with result.value.path().open(encoding="utf-8-sig") as file:
+                            report=list(csv.reader(file))
+                        assert report[1][3]==tr("Activity") and report[2][3]==tr("Lecture")
+                        assert report[2][1]=="CSC201"
                     if tab=="Attendance" and role!="student":
                         assert page.locator('select[name=kind]').first.input_value()=='Lecture'
                 if page.evaluate('document.body.scrollWidth > innerWidth+1'):

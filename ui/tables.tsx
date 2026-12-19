@@ -15,6 +15,16 @@ export function Table({
     [filter, set] = useState("");
   if (!rows.length)
     return <p className="empty">{t("No records for this selection.")}</p>;
+  // Use the same text for display, search and sorting. Never translate free-text cells.
+  const displayed = rows.map((row) =>
+    row.map((x, k) =>
+      typeof x === "string" &&
+      (["Activity", "Role", "Status", "State", "Decision"].includes(head[k]) ||
+        (head[k] === "Needed" && x === "Unreachable"))
+        ? t(x)
+        : x,
+    ),
+  );
   const interactive = rows.some((row) =>
     row.some((cell) => React.isValidElement(cell)),
   );
@@ -25,11 +35,11 @@ export function Table({
           key={head.join()}
           storage={["edtCols", me.id, tab, ...head].join(":")}
           head={head}
-          rows={rows.map((row) => row.map((x) => String(x ?? "")))}
+          rows={displayed.map((row) => row.map((x) => String(x ?? "")))}
         />
       </div>
     );
-  const list = rows.filter(
+  const list = displayed.filter(
     (row) =>
       row.some(
         (s) =>
@@ -93,18 +103,7 @@ export function Table({
             {list.map((r, i) => (
               <tr key={i}>
                 {r.map((x, k) => (
-                  <td key={k}>
-                    {typeof x === "string" &&
-                    [
-                      "Activity",
-                      "Role",
-                      "Status",
-                      "State",
-                      "Decision",
-                    ].includes(head[k])
-                      ? t(x)
-                      : x}
-                  </td>
+                  <td key={k}>{x}</td>
                 ))}
               </tr>
             ))}

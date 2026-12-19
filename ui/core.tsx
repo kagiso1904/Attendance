@@ -34,12 +34,32 @@ void i18next.init({
   fallbackLng: "en",
 });
 export function t(s: string): string {
-  if (lang() === "en" || !s) return s;
+  if (!s) return s;
+  if (lang() === "en") {
+    if (s === "admin") return "Administrator";
+    if (
+      [
+        "student",
+        "lecturer",
+        "pending",
+        "absent",
+        "present",
+        "late",
+        "approved",
+        "rejected",
+        "excused",
+        "open",
+        "closed",
+        "resolved",
+      ].includes(s)
+    )
+      return s[0].toUpperCase() + s.slice(1);
+    return s;
+  }
   const key = s === "admin" ? "administrator" : s.toLowerCase();
   if (i18next.exists(key, { lng: lang() }))
     return String(i18next.t(key, { lng: lang() }));
   if (s.includes(" · ")) return s.split(" · ").map(t).join(" · ");
-  if (s.startsWith("Default target ")) return t("Default target") + s.slice(14);
   return s;
 }
 export const LocaleContext = createContext<(s: string) => void>(() => {});
@@ -119,12 +139,65 @@ export type Model = {
   logout: () => void;
   open: (kind: string, row: Row) => void;
 };
-export const date = (value: string | number) =>
-  new Date(value).toLocaleString(locale(), {
-    timeZone: "Africa/Johannesburg",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+// Some mobile browsers fall back to US English for these locales.
+// Format SAST independently of the device's time zone and installed languages.
+const calendarNames: Record<string, string[]> = {
+  en: [
+    "January February March April May June July August September October November December",
+    "Sunday Monday Tuesday Wednesday Thursday Friday Saturday",
+  ],
+  af: [
+    "Januarie Februarie Maart April Mei Junie Julie Augustus September Oktober November Desember",
+    "Sondag Maandag Dinsdag Woensdag Donderdag Vrydag Saterdag",
+  ],
+  zu: [
+    "Januwari Februwari Mashi Ephreli Meyi Juni Julayi Agasti Septhemba Okthoba Novemba Disemba",
+    "ISonto UMsombuluko ULwesibili ULwesithathu ULwesine ULwesihlanu UMgqibelo",
+  ],
+  xh: [
+    "Janyuwari Februwari Matshi Epreli Meyi Juni Julayi Agasti Septemba Okthoba Novemba Disemba",
+    "Cawe Mvulo Lwesibini Lwesithathu Lwesine Lwesihlanu Mgqibelo",
+  ],
+  st: [
+    "Pherekgong Hlakola Hlakubele Mmesa Motsheanong Phupjane Phupu Phato Lwetse Mphalane Pudungwana Tshitwe",
+    "Sontaha Mantaha Labobedi Laboraro Labone Labohlano Moqebelo",
+  ],
+};
+const sast = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Johannesburg",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+export function calendarText(
+  value: string | number,
+  style: "day" | "month" | "date" | "time" = "time",
+) {
+  const input = new Date(value);
+  if (!Number.isFinite(input.valueOf())) return "—";
+  const parts = Object.fromEntries(
+    sast.formatToParts(input).map((p) => [p.type, p.value]),
+  );
+  const { year, day, month, hour, minute } = parts;
+  const [months, week] = calendarNames[lang()];
+  const name = months.split(" ")[Number(month) - 1];
+  const weekday =
+    week.split(" ")[new Date(Date.UTC(+year, +month - 1, +day)).getUTCDay()];
+  if (style === "day") return weekday + ", " + Number(day) + " " + name;
+  if (style === "month") return name.slice(0, 3) + " " + year.slice(-2);
+  return (
+    Number(day) +
+    " " +
+    name +
+    " " +
+    year +
+    (style === "time" ? " · " + hour + ":" + minute : "")
+  );
+}
+export const date = (value: string | number) => calendarText(value);
 export const percent = (hits: number, total: number) =>
   total ? Math.round((hits * 100) / total) + "%" : "—";
 export function rollup(list: Row[], key: string) {
@@ -202,25 +275,28 @@ type Children = { children?: React.ReactNode };
 export function Panel({
   title,
   children,
+  literal = false,
   wide = false,
-}: { title: string; wide?: boolean } & Children) {
+}: { title: string; literal?: boolean; wide?: boolean } & Children) {
   return (
     <section className={"panel" + (wide ? " wide" : "")}>
-      <h2>{t(title)}</h2>
+      <h2>{literal ? title : t(title)}</h2>
       {children}
     </section>
   );
 }
 export function Line({
+  literal = false,
   label,
   value,
 }: {
   label: string;
+  literal?: boolean;
   value: React.ReactNode;
 }) {
   return (
     <div className="line">
-      <strong>{t(label)}</strong>
+      <strong>{literal ? label : t(label)}</strong>
       <span>{value}</span>
     </div>
   );
@@ -388,7 +464,7 @@ export function Pager({
 
 // Translate only known system messages. Preserve lecturer text and module labels.
 export function noticeText(body: string) {
-  if (lang() === "en" || !body) return body;
+  if (!body) return body;
   if (
     body === "A new student request needs review." ||
     body === "A case has been assigned to you in Student services."

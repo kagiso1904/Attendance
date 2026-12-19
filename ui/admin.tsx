@@ -127,14 +127,14 @@ export function Admin() {
     return (
       <Panel title="Change history" wide>
         <Table
-          head={["Actor", "Action", "Time", "Details"]}
+          head={["Changed by", "Action", "Time", "Details"]}
           rows={d.logs
             .slice(0, 25)
             .map((l) => [
               l.actor,
-              l.action,
+              auditAction(l.action),
               date(l.created_at),
-              JSON.stringify(l.details),
+              <AuditDetails details={l.details} />,
             ])}
         />
         <Pager name="logs" />
@@ -174,7 +174,7 @@ export function Admin() {
     items["Institutional identity"] = (
       <Form action="brand" submit="Save preferences">
         <Select
-          label="Colour family"
+          label="Colour scheme"
           name="palette"
           list={["Forest", "Atlantic", "Merlot"]}
           initial={brand.palette}
@@ -186,7 +186,7 @@ export function Admin() {
           maxLength={180}
         />
         <Field
-          label="Keep read notifications for at least (days)"
+          label="Days to keep read notifications"
           name="days"
           type="number"
           min={7}
@@ -243,7 +243,7 @@ export function Admin() {
         />
         <Field
           name="grace"
-          label="Grace period (minutes)"
+          label="Late arrival threshold (minutes)"
           type="number"
           min={0}
           max={240}
@@ -253,7 +253,7 @@ export function Admin() {
     );
     items["Current policies"] = (
       <Table
-        head={["Module", "Activity", "Target", "Grace"]}
+        head={["Module", "Activity", "Target", "Late after"]}
         rows={d.rules.map((r) => [
           r.code,
           r.kind,
@@ -262,7 +262,7 @@ export function Admin() {
         ])}
       />
     );
-    items["Delegate a module"] = (
+    items["Assign module responsibilities"] = (
       <Form action="duty" submit="Update access">
         <p>
           {t(
@@ -292,7 +292,7 @@ export function Admin() {
         rows={d.duties.map((r) => [r.code, r.name, t(r.duty)])}
       />
     );
-    items["Enrolment synchronisation"] = (
+    items["Bulk enrolment"] = (
       <>
         <p>
           {t(
@@ -396,7 +396,10 @@ export function Admin() {
         </Form>
       );
     items.Appearance = (
-      <Button label="Switch light / dark" click={() => execute("theme")} />
+      <Button
+        label="Switch between light and dark mode"
+        click={() => execute("theme")}
+      />
     );
     items["Account settings"] = (
       <Form action="password" submit="Change password">
@@ -429,9 +432,9 @@ export function Admin() {
           {brand.contact ||
             t("Contact your university administrator for assistance.")}
         </p>
-        <Line label="Active sessions" value={d.devices} />
+        <Line label="Active sign-ins" value={d.devices} />
         <Button
-          label="Sign out other sessions"
+          label="Sign out everywhere else"
           click={() => execute("signoutOthers")}
         />
       </>
@@ -445,12 +448,12 @@ export function Admin() {
         </p>
         <div className="actions">
           <Button
-            label={"Low data · " + (low ? "On" : "Off")}
+            label={"Data saver · " + (low ? "On" : "Off")}
             click={() => execute("low")}
           />
           <Button label="Clear offline data" click={() => execute("clear")} />
         </div>
-        <Guide />
+        {me.role === "student" && <Guide />}
       </>
     );
     if (me.role === "student")
@@ -491,5 +494,105 @@ function Guide() {
         )}
       </p>
     </>
+  );
+}
+
+const actions: Record<string, string> = {
+  login: "Sign-in",
+  "password.changed": "Password change",
+  "institution.setup": "First administrator setup",
+  policy: "Save policy",
+  schedule: "Schedule class",
+  followup: "Follow up",
+  withdraw: "End enrolment",
+  enrol: "Enrol student",
+  import: "Import new students",
+  "user.create": "Create account",
+  "module.create": "Create module",
+  "session.create": "Open session",
+  "session.close": "Close session",
+  "session.cancel": "Cancel class",
+  checkin: "Class check-in",
+  correct: "Attendance correction",
+  absence: "Request an excused absence",
+  "absence.review": "Review absence requests",
+  identity: "Portal branding",
+  brand: "Institutional identity",
+  structure: "Academic structure",
+  duty: "Delegated access",
+  rule: "Attendance rules",
+  sync: "Bulk enrolment",
+  announce: "Module announcement",
+  read: "Mark as read",
+  request: "Student services",
+  resolve: "Send update",
+  register: "Manual register",
+  purge: "Remove expired notices",
+  signoutOthers: "Sign out everywhere else",
+  export: "Export report",
+  "integration.review": "Review records",
+};
+function auditAction(code: string) {
+  return Object.hasOwn(actions, code) ? t(actions[code]) : code;
+}
+const fields: Record<string, string> = {
+  id: "Record ID",
+  module: "Module",
+  session: "Session",
+  user: "User",
+  student: "Student",
+  students: "Students",
+  staff: "Staff",
+  target: "Target",
+  reason: "Reason",
+  status: "Status",
+  kind: "Activity",
+  duty: "Responsibility",
+  stage: "Case status",
+  case: "Case",
+  grace: "Late after",
+  count: "Number of records",
+  removed: "Records removed",
+  report: "Report",
+  format: "File format",
+  request: "Request",
+  state: "State",
+  provider: "Connections",
+  rows: "Row count",
+};
+function AuditDetails({ details }: { details: Row }) {
+  const entries = Object.entries(details || {});
+  if (!entries.length) return <>—</>;
+  return (
+    <details>
+      <summary>{t("Audit details")}</summary>
+      {entries.map(([key, value]) => {
+        const label = Object.hasOwn(fields, key) ? t(fields[key]) : key;
+        const raw = Array.isArray(value)
+          ? value.join(", ")
+          : typeof value === "object"
+            ? JSON.stringify(value)
+            : String(value);
+        const display = [
+          "state",
+          "status",
+          "duty",
+          "stage",
+          "kind",
+          "report",
+        ].includes(key)
+          ? t(raw)
+          : key === "format"
+            ? raw === "roster"
+              ? t("Class register")
+              : raw.toUpperCase()
+            : raw;
+        return (
+          <div key={key}>
+            <strong>{label}</strong> · {display}
+          </div>
+        );
+      })}
+    </details>
   );
 }

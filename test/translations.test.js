@@ -74,3 +74,37 @@ test("Static interface labels and server validation messages have translations",
   }
   assert.deepEqual([...missing], []);
 });
+test("Translation placeholders and role navigation stay complete", () => {
+  const entries = Object.fromEntries(rows.map((row) => [row[0], row]));
+  for (const [key, ...values] of rows) {
+    for (const value of values)
+      assert.equal(
+        value.match(/[#%]/g)?.join("") || "",
+        key.match(/[#%]/g)?.join("") || "",
+        key,
+      );
+  }
+  for (const name of [
+    "Overview",
+    "Attendance",
+    "Timetable",
+    "Inbox",
+    "Requests",
+    "Student services",
+    "Insights",
+    "Support",
+    "Reports",
+    "University",
+    "Directory",
+    "Connections",
+    "Audit",
+    "Privacy",
+    "Settings",
+    "Review absence requests",
+    "Class times",
+    "Show password",
+    "Hide password",
+  ]) {
+    assert.equal(entries[name]?.length, 5, name);
+  }
+});

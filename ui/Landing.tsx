@@ -11,7 +11,7 @@ export function Landing() {
           EdUTEND
         </a>
         <div className="anchors">
-          <a href="#campus">{t("Campus life")} </a>
+          <a href="#campus">{t("Who uses EdUTEND")} </a>
           <a href="#access">{t("Getting started")} </a>
           <a href="#help">{t("Help")} </a>
         </div>
@@ -35,7 +35,7 @@ export function Landing() {
             </h1>
             <p className="lead">
               {t(
-                "Check in to class, follow your attendance and get support from your university. All in one place.",
+                "Record your attendance, track your progress and get support from your university.",
               )}{" "}
             </p>
             <div className="links">
@@ -79,7 +79,7 @@ export function Landing() {
                 <h2>{t("Lecturers")} </h2>
                 <p>
                   {t(
-                    "Start a session, follow live check-ins and review absence requests.",
+                    "Open a register, see who has checked in and review absence requests.",
                   )}{" "}
                 </p>
               </div>
@@ -92,7 +92,7 @@ export function Landing() {
                 <h2>{t("Universities")} </h2>
                 <p>
                   {t(
-                    "Manage academic rules and see participation across faculties.",
+                    "Set attendance rules and compare attendance across faculties.",
                   )}{" "}
                 </p>
               </div>
@@ -128,7 +128,7 @@ export function Landing() {
               <b>{t("Record your attendance.")} </b>
               <p>
                 {t(
-                  "Scan the current QR code or enter the text code. Wait for your receipt before leaving.",
+                  "Scan the QR code or enter the attendance code. Wait for confirmation that your attendance has been recorded.",
                 )}{" "}
               </p>
             </li>

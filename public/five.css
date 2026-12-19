@@ -1569,3 +1569,12 @@ body:has(.hero) header .brand {
 .front header .longAccess {
   font: inherit;
 }
+.periods > span {
+  font-size: 12px;
+  align-self: center;
+  padding-inline: 6px;
+}
+#chart .sheetHead {
+  flex-wrap: wrap;
+  gap: 8px;
+}

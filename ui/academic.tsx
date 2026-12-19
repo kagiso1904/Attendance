@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   useSession,
   noticeText,
+  calendarText,
   t,
   api,
   risk,
@@ -31,9 +32,9 @@ export function Home() {
     <>
       {!!d.activity.legacy && (
         <p className="wide legacyAlert">
-          {d.activity.legacy}{" "}
+          {t("Reconstructed registers")} · {d.activity.legacy}.{" "}
           {t(
-            "past registers were reconstructed from enrolment records. Check the records before using attendance percentages.",
+            "Check reconstructed registers against enrolment records before using attendance percentages.",
           )}
         </p>
       )}
@@ -48,26 +49,32 @@ export function Home() {
           next.map((s) => (
             <Line
               key={s.id}
+              literal
               label={s.code + " · " + s.room}
               value={date(s.starts_at)}
             />
           ))
         ) : (
-          <p>{t("No upcoming classes scheduled for this term.")}</p>
+          <p>
+            {t("No upcoming classes are scheduled for the selected period.")}
+          </p>
         )}
       </Panel>
       {me.role === "admin" && !!d.workload.length && (
-        <Panel wide title="Lecturer workload">
+        <Panel wide title="Classes by lecturer">
           <Table
             head={["Lecturer", "Sessions opened"]}
             rows={d.workload.map((x) => [x.lecturer, x.classes])}
           />
         </Panel>
       )}
-      <Panel wide title={staff ? "Departments" : "Attendance recovery"}>
+      <Panel
+        wide
+        title={staff ? "Departments" : "Reaching your attendance target"}
+      >
         {staff ? (
           <Table
-            head={["Department", "Attended", "Rate", "Excused"]}
+            head={["Department", "Attended", "Attendance rate", "Excused"]}
             rows={rollup(d.report, "department").map((x) => [
               x.name,
               x.hits + " / " + x.total,
@@ -81,7 +88,7 @@ export function Home() {
               "Module",
               "Activity",
               "Attended",
-              "Rate",
+              "Attendance rate",
               "Target",
               "Consecutive classes needed",
             ]}
@@ -97,16 +104,17 @@ export function Home() {
         )}
         <p className="muted">
           {t(
-            "Closed classes only. Late counts as attended. Excused classes are excluded.",
+            "Only completed classes count. Late arrivals count as present. Approved absences are excluded.",
           )}{" "}
-          {!staff && t("Recovery assumes you attend each future class.")}
+          {!staff &&
+            t("This estimate assumes you attend every class from now on.")}
         </p>
       </Panel>
       {!!d.report.length && (
         <Panel wide title="Last 12 classes · oldest first">
           {d.report.slice(0, 12).map((r, i) => (
             <div className="heat" key={i}>
-              {r.code} · {r.student}
+              {r.code} · {t(r.kind || "Lecture")} · {r.student}
               <span>
                 {String(r.recent || "")
                   .split(",")
@@ -129,7 +137,7 @@ export function Home() {
             value={d.cases.filter((x) => x.stage !== "Closed").length}
           />
           <Line
-            label="Next steps overdue"
+            label="Overdue follow-ups"
             value={
               d.cases.filter(
                 (x) =>
@@ -145,6 +153,7 @@ export function Home() {
           {d.report.map((r, i) => (
             <Line
               key={i}
+              literal
               label={r.code + " · " + t(r.kind || "Lecture")}
               value={
                 percent(r.hits, r.total) +
@@ -193,7 +202,7 @@ export function Timetable() {
             <Field
               name="start"
               type="datetime-local"
-              label="Start · South African time"
+              label="Start date and time (SAST)"
             />
           </Form>
         </Panel>
@@ -201,16 +210,16 @@ export function Timetable() {
         <Panel title="Offline timetable">
           <p>
             {t(
-              "Keep this timetable on this device until sign out. Only use a private device.",
+              "Save your timetable on a private device. Signing out removes the saved copy.",
             )}
           </p>
           <Button label="Save timetable" click={() => execute("offline")} />
         </Panel>
       )}
-      <Panel title="Calendar subscription file">
+      <Panel title="Calendar download">
         <p>
           {t(
-            "Download the current timetable for Outlook, Google Calendar or Apple Calendar. Download again after changes.",
+            "Import this file into Outlook, Google Calendar or Apple Calendar. Download a new copy if your timetable changes.",
           )}
         </p>
         <Button
@@ -250,6 +259,7 @@ export function Reports() {
   const [head, ...rows] = sheet(data, type);
   return (
     <Panel
+      literal
       title={me.institution + " · " + (filters.term || t("All terms"))}
       wide
     >
@@ -280,7 +290,7 @@ export function Reports() {
         ))}
       </div>
       <p>
-        {t(type)} · {rows.length} {t("rows")}
+        {t(type)} · {t("Row count")} {rows.length}
       </p>
       <Table key={type} tools head={head.map(String)} rows={rows} />
     </Panel>
@@ -291,7 +301,7 @@ export function Insights() {
     safe = data.executive.filter((r) => r.students >= 5);
   return (
     <>
-      <Panel wide title="Participation by academic unit">
+      <Panel wide title="Attendance by academic unit">
         <Button
           label="Print summary"
           click={async () => {
@@ -317,7 +327,8 @@ export function Insights() {
             rollup(safe, key).map((r, i) => (
               <div key={i} className="statline">
                 <Line
-                  label={r.name || "Unassigned"}
+                  literal
+                  label={r.name || t("Unassigned")}
                   value={percent(r.hits, r.total)}
                 />
                 <progress
@@ -326,12 +337,12 @@ export function Insights() {
                   max={r.total || 1}
                 />
                 <small>
-                  {r.hits} {t("of")} {r.total} {t("Eligible")}
+                  {t("Attended")} {r.hits} / {r.total}
                 </small>
               </div>
             ))
           ) : (
-            <p>{t("Insufficient cohort size for this view.")}</p>
+            <p>{t("Too few students to show results for this group.")}</p>
           )}
         </Panel>
       ))}
@@ -342,20 +353,20 @@ export function Support() {
   const { data: d, open } = useSession();
   return (
     <>
-      <Panel wide title="Students to review">
+      <Panel wide title="Students who may need support">
         <p>
           {t(
-            "Below target, three consecutive absences, three late arrivals in five classes or a drop of at least two attendances across two five-class periods without excusals. Review context before contacting a student.",
+            "A student appears here if their attendance is below target, they missed the last three classes, or they arrived late at least three times in the last five classes. A drop of two or more classes attended between the previous five and the latest five also triggers a review if neither period includes an approved absence. Check the records before contacting the student.",
           )}
         </p>
         <Table
           head={[
             "Student",
             "Module",
-            "Rate",
-            "Missed of 3",
-            "Late of 5",
-            "Decline",
+            "Attendance rate",
+            "Absences in last 3 classes",
+            "Late arrivals in last 5 classes",
+            "Attendance declined",
             "Action",
           ]}
           rows={d.report
@@ -420,7 +431,7 @@ export function Inbox() {
       </Panel>
       {staff && (
         <Panel title="Module announcement">
-          <Form action="announce" submit="Publish to inboxes">
+          <Form action="announce" submit="Send announcement">
             <Module />
             <Select
               label="Priority"
@@ -438,7 +449,7 @@ export function Inbox() {
       <Panel title="Inbox alerts">
         <p>
           {t(
-            "Check once a minute while this tab is visible. Low data mode pauses checks. Messages stay inside your inbox.",
+            "EdUTEND checks for new messages every minute while this tab is visible. Data saver pauses these checks.",
           )}
         </p>
         <Button
@@ -459,7 +470,7 @@ export function Services() {
   return (
     <>
       {!staff && claim && (
-        <Panel title="Confirm attendance review" wide>
+        <Panel title="Request an attendance review" wide>
           <p>
             {t(
               "Confirm your connection issue for lecturer review. A draft is not a verified attendance mark.",
@@ -496,7 +507,7 @@ export function Services() {
         </Panel>
       )}
       <Panel wide={staff} title={staff ? "Case management" : "My requests"}>
-        {!d.cases.length && <p>{t("No cases awaiting review.")}</p>}
+        {!d.cases.length && <p>{t("No requests to display.")}</p>}
         {d.cases.map((k) => (
           <details key={k.id} className="case">
             <summary>
@@ -512,7 +523,10 @@ export function Services() {
               label="Assigned to"
               value={k.owner || t("Awaiting assignment")}
             />
-            <Line label="Follow-up" value={k.due || t("Not scheduled")} />
+            <Line
+              label="Follow-up"
+              value={k.due ? calendarText(k.due, "date") : t("Not scheduled")}
+            />
             <p>{k.reply || t("Awaiting response")}</p>
             {staff && (
               <Form

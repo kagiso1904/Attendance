@@ -128,7 +128,7 @@ function Camera({ close }: { close: () => void }) {
     <dialog
       ref={dialog}
       className="finder"
-      aria-label={t("Scan QR using camera")}
+      aria-label={t("Scan QR code")}
       onCancel={close}
     >
       <video ref={video} autoPlay muted playsInline />
@@ -148,7 +148,7 @@ function Start({ slot, tutor = false }: { slot?: Row; tutor?: boolean }) {
       }
       submit={
         slot
-          ? t("Open") + " " + slot.code
+          ? t("Open session") + " · " + slot.code
           : tutor
             ? "Start tutorial"
             : "Open session"
@@ -164,7 +164,7 @@ function Start({ slot, tutor = false }: { slot?: Row; tutor?: boolean }) {
       <Field
         type="number"
         name="minutes"
-        label="Duration in minutes"
+        label="Duration (minutes)"
         min={1}
         max={240}
         defaultValue={slot || tutor ? 50 : 15}
@@ -172,7 +172,7 @@ function Start({ slot, tutor = false }: { slot?: Row; tutor?: boolean }) {
       <Field
         type="number"
         name="late"
-        label="Late after (minutes)"
+        label="Minutes before a student is marked late"
         min={0}
         max={240}
         defaultValue={slot ? 10 : 5}
@@ -212,7 +212,7 @@ export function Attendance() {
         <Panel title="Check in to class" wide>
           <p>
             {t(
-              "Scan the rotating QR displayed by your lecturer or paste its current code.",
+              "Scan the QR code shown by your lecturer or enter the current attendance code.",
             )}
           </p>
           <button
@@ -226,7 +226,7 @@ export function Attendance() {
                 : setCamera(true)
             }
           >
-            {t("Scan QR using camera")}
+            {t("Scan QR code")}
           </button>
           {camera && <Camera close={() => setCamera(false)} />}
           <Form action="checkin" submit="Submit attendance">
@@ -312,13 +312,13 @@ export function Attendance() {
                     <>
                       {s.my_status === "absent" && !s.requested && (
                         <Button
-                          label="Request absence"
+                          label="Request an absence review"
                           click={() => open("absence", s)}
                         />
                       )}
                       {active ? (
                         <Button
-                          label="Save review draft"
+                          label="Save draft for review"
                           click={() => execute("claim", { session: s.id })}
                         />
                       ) : (
@@ -393,10 +393,12 @@ function Projector({ row, close }: { row: Row; close: () => void }) {
             {t("New code in")} {seconds}s
           </p>
           <strong id="live">
-            {qr.attended} {t("of")} {qr.enrolled} {t("checked in")}
+            {t("Attendance recorded for # of % students")
+              .replace("#", String(qr.attended))
+              .replace("%", String(qr.enrolled))}
           </strong>
           <details>
-            <summary>{t("Manual code")}</summary>
+            <summary>{t("Text code")}</summary>
             <code>{qr.token}</code>
           </details>
         </>
@@ -472,7 +474,7 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
         <h2>{t("Lecturer register")}</h2>
         <p>
           {t(
-            "Load before going offline. Mark students present in this tab. Only identifiers are kept until you submit online or close this tab. Existing marks are protected.",
+            "Open this register while online. Select the students who are present and keep this tab open until you submit. Existing attendance records will stay unchanged.",
           )}
         </p>
         {remaining.length ? (
@@ -502,13 +504,13 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
               </label>
             ))}
             <Field
-              label="Reason for manual register"
+              label="Reason for recording attendance manually"
               name="reason"
               maxLength={200}
             />
           </Form>
         ) : (
-          <p>{t("All marks recorded.")}</p>
+          <p>{t("All attendance records are complete.")}</p>
         )}
       </>
     );
@@ -532,7 +534,7 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
       <Form
         action="correct"
         extra={{ session }}
-        submit="Save audited correction"
+        submit="Save correction to the audit log"
       >
         <Select
           label="Student"
@@ -613,7 +615,7 @@ export function Detail({
           <h2>
             {t(
               kind === "review"
-                ? "Confirm attendance review"
+                ? "Request an attendance review"
                 : "Dispute attendance",
             )}
           </h2>
