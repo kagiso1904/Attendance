@@ -7,7 +7,7 @@ await build({
     emptyOutDir: false,
     copyPublicDir: false,
     lib: {
-      entry: "ui/workspace.tsx",
+      entry: "ui/main.tsx",
       name: "Five",
       formats: ["iife"],
       fileName: () => "workspace.js",

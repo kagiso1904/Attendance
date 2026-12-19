@@ -1,19 +1,14 @@
-const version = "edt-shell-v5.0";
+const version = "edt-shell-v5.2";
 const shell = [
   "/",
   "/style.css",
   "/campus.svg",
   "/vendor/public-sans.woff2",
   "/vendor/source-serif-4.woff2",
-  "/extensions.js",
-  "/locales.js",
-  "/app.js",
-  "/campus.js",
   "/vendor/workspace.js",
   "/five.css",
   "/portal.html",
   "/vendor/quad.svg",
-  "/reports.js",
   "/icon.svg",
   "/manifest.webmanifest",
 ];

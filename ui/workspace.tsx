@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { createRoot, Root } from "react-dom/client";
-import { flushSync } from "react-dom";
+
 import {
   Bell,
   Menu,
@@ -31,72 +30,8 @@ import {
   getPaginationRowModel,
   getCoreRowModel,
 } from "@tanstack/react-table";
-import i18next from "i18next";
-declare global {
-  interface Window {
-    edtText: (key: string) => string;
-    edtLocale: () => string;
-  }
-}
-type Slot = {
-  code: string;
-  label: string;
-  starts_at: string;
-  room: string;
-  id: string;
-};
-type Month = { month: string; total: number; hits: number };
-type Note = {
-  id: string;
-  body: string;
-  seen: boolean;
-  priority: string;
-  created_at: string;
-};
-type Model = {
-  me: { name: string; role: string; institution: string; id: string };
-  data: { inbox: Note[]; schedule: Slot[]; trends: Month[]; target: number };
-  tab: string;
-  metrics: string[][];
-  tabs: string[];
-  date: (v: string) => string;
-};
-const catalogue = i18next.createInstance();
-export function init(rows: string[][]) {
-  const resources: Record<string, { translation: Record<string, string> }> = {};
-  ["en", "zu", "xh", "st", "af"].forEach((lang, i) => {
-    resources[lang] = {
-      translation: Object.fromEntries(rows.map((r) => [r[0], r[i]])),
-    };
-  });
-  void catalogue.init({
-    resources,
-    lng: "en",
-    fallbackLng: "en",
-    initAsync: false,
-    interpolation: { escapeValue: false },
-    keySeparator: false,
-    nsSeparator: false,
-  });
-}
-const t = (s: string) =>
-  catalogue.exists(s)
-    ? String(catalogue.t(s, { lng: window.edtLocale().split("-")[0] }))
-    : window.edtText(s);
-const select = (tab: string) =>
-  document
-    .querySelector<HTMLButtonElement>(`nav button[data-id="${tab}"]`)
-    ?.click();
-const roots: Root[] = [];
-export function clear() {
-  for (const r of roots.splice(0)) r.unmount();
-}
-function mountAt(el: Element | null, component: React.ReactNode) {
-  if (!el) return;
-  const root = createRoot(el);
-  roots.push(root);
-  flushSync(() => root.render(component));
-}
+
+import { t, locale, Model } from "./core";
 function Sheet({ m }: { m: Model }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState("Inbox");
@@ -107,7 +42,7 @@ function Sheet({ m }: { m: Model }) {
   };
   const go = (s: string) => {
     dialog.current?.close();
-    select(s);
+    m.go(s);
   };
   const initials = m.me.name
     .trim()
@@ -205,8 +140,10 @@ function Sheet({ m }: { m: Model }) {
               )}
               <button
                 className="go"
-                data-click="logout"
-                onClick={() => dialog.current?.close()}
+                onClick={() => {
+                  dialog.current?.close();
+                  m.logout();
+                }}
               >
                 {t("Sign out")}
               </button>
@@ -223,7 +160,7 @@ function Overview({ m }: { m: Model }) {
   const next = m.data.schedule
     .filter((s) => Date.parse(s.starts_at) > Date.now())
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
-  const day = new Date().toLocaleDateString(window.edtLocale(), {
+  const day = new Date().toLocaleDateString(locale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -256,11 +193,11 @@ function Overview({ m }: { m: Model }) {
             · <span translate="no">{m.me.institution}</span>
           </p>
           <div className="heroButtons">
-            <button onClick={() => select(main)}>
+            <button onClick={() => m.go(main)}>
               {student ? <QrCode size={18} /> : <ArrowUpRight size={18} />}
               {t(target)}
             </button>
-            <button onClick={() => select(admin ? "Requests" : "Timetable")}>
+            <button onClick={() => m.go(admin ? "Requests" : "Timetable")}>
               {t(admin ? "Requests" : "Timetable")}
             </button>
           </div>
@@ -272,7 +209,7 @@ function Overview({ m }: { m: Model }) {
               <strong>
                 {t("Requests")} · {m.metrics[2][1]}
               </strong>
-              <button onClick={() => select("Student services")}>
+              <button onClick={() => m.go("Student services")}>
                 {t("Review cases")} <ArrowRight size={16} />
               </button>
             </>
@@ -290,7 +227,7 @@ function Overview({ m }: { m: Model }) {
                     {next.room}
                   </span>
                   {!student && (
-                    <button data-click="start" data-id={next.id}>
+                    <button onClick={() => m.open("start", next)}>
                       {t("Start class")} <ArrowRight size={15} />
                     </button>
                   )}
@@ -318,7 +255,7 @@ function Overview({ m }: { m: Model }) {
       </div>
       <div className={"numbers" + (compact ? " compact" : "")}>
         {m.metrics.map(([label, value, hint, dest]) => (
-          <button key={label} onClick={() => select(dest)}>
+          <button key={label} onClick={() => m.go(dest)}>
             <span>
               {t(label)}
               <ArrowUpRight size={16} />
@@ -339,10 +276,10 @@ function Trend({ m }: { m: Model }) {
     x: rows.length === 1 ? 240 : 24 + (432 * i) / (rows.length - 1),
     y: 151 - 1.32 * (row.total ? (100 * row.hits) / row.total : 0),
     pct: row.total ? Math.round((100 * row.hits) / row.total) + "%" : "—",
-    label: new Date(row.month + "-01T12:00:00Z").toLocaleDateString(
-      window.edtLocale(),
-      { month: "short", year: "2-digit" },
-    ),
+    label: new Date(row.month + "-01T12:00:00Z").toLocaleDateString(locale(), {
+      month: "short",
+      year: "2-digit",
+    }),
   }));
   const path = points
     .map((p, i) => (i ? "L" : "M") + p.x + " " + p.y)
@@ -620,85 +557,5 @@ function DataView({
     </>
   );
 }
-export function mount(m: Model) {
-  mountAt(document.getElementById("tray"), <Sheet m={m} />);
-  mountAt(document.getElementById("overview"), <Overview m={m} />);
-  mountAt(document.getElementById("chart"), <Trend m={m} />);
-  for (const [i, wrap] of Array.from(
-    document.querySelectorAll<HTMLElement>("article .scroll"),
-  ).entries()) {
-    const table = wrap.querySelector("table");
-    if (!table || !table.tHead || !table.tBodies.length) continue;
-    if (table.querySelector("button,a,input,select")) {
-      actionTable(table, wrap);
-      continue;
-    }
-    if (table.rows.length < 5 && m.tab !== "Reports") continue;
-    const head = Array.from(
-      table.tHead.rows[0].cells,
-      (c) => c.textContent || "",
-    );
-    const rows = Array.from(table.tBodies[0].rows, (r) =>
-      Array.from(r.cells, (c) => c.textContent || ""),
-    );
-    const host = document.createElement("div");
-    host.className = "dataView";
-    wrap.replaceWith(host);
-    mountAt(
-      host,
-      <DataView
-        head={head}
-        rows={rows}
-        storage={["edtCols", m.me.id, m.tab, i, ...head].join(":")}
-      />,
-    );
-  }
-}
 
-function actionTable(table: HTMLTableElement, wrap: HTMLElement) {
-  const tbody = table.tBodies[0],
-    all = Array.from(tbody.rows);
-  if (all.length < 2 || !table.tHead) return;
-  const comparer = new Intl.Collator(window.edtLocale(), {
-    numeric: true,
-    sensitivity: "base",
-  });
-  const heads = Array.from(table.tHead.rows[0].cells);
-  heads.forEach((h, i) => {
-    if (all.some((row) => row.cells[i]?.querySelector("button,a,input,select")))
-      return;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "sortCell";
-    b.textContent = h.textContent;
-    h.replaceChildren(b);
-    b.onclick = () => {
-      const asc = h.getAttribute("aria-sort") !== "ascending";
-      heads.forEach((el) => el.removeAttribute("aria-sort"));
-      h.setAttribute("aria-sort", asc ? "ascending" : "descending");
-      all.sort(
-        (a, b) =>
-          comparer.compare(
-            a.cells[i]?.textContent || "",
-            b.cells[i]?.textContent || "",
-          ) * (asc ? 1 : -1),
-      );
-      tbody.append(...all);
-    };
-  });
-  if (all.length > 5) {
-    const q = document.createElement("input");
-    q.type = "search";
-    q.placeholder = t("Filter rows");
-    q.setAttribute("aria-label", t("Filter rows"));
-    q.className = "rowSearch";
-    q.oninput = () =>
-      all.forEach(
-        (r) =>
-          (r.hidden = !r.textContent
-            ?.toLowerCase()
-            .includes(q.value.toLowerCase().trim())),
-      );
-    wrap.before(q);
-  }
-}
+export { Sheet, Overview, Trend, DataView };

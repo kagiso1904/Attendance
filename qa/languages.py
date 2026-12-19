@@ -12,7 +12,14 @@ with sync_playwright() as p:
         visit(page,role)
         page.wait_for_selector("nav" if role else "#login",state="attached")
         for lang in ["zu","xh","st","af","en"]:
-            page.select_option("#locale",lang)
+            if role:
+                page.select_option("#locale",lang)
+            else:
+                page.goto("http://localhost:8050/")
+                page.select_option("#locale",lang)
+                page.locator(".intro .cta").click()
+                page.wait_for_selector('#login')
+                assert page.locator("#locale").count()==0
             assert page.locator("html").get_attribute("lang")==lang+"-ZA"
             if not role:
                 assert (page.locator(".login h2").first.inner_text()=="Sign in")==(lang=="en")
@@ -22,7 +29,7 @@ with sync_playwright() as p:
                 if role:
                     navigate(page,page.locator('nav [data-id="'+tab+'"]').get_attribute('aria-label'))
                     if tab=="Attendance" and role!="student":
-                        assert page.locator("select[name=kind] option").first.get_attribute("value")=="Lecture"
+                        assert page.locator('select[name=kind]').first.input_value()=='Lecture'
                 if page.evaluate('document.body.scrollWidth > innerWidth+1'):
                     errors.append((role,lang,tab,page.evaluate("document.body.scrollWidth")))
         print(role or "login","checked",flush=True)

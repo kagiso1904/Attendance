@@ -9,76 +9,11 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" />
     <link rel="stylesheet" href="/five.css" />
+
     <script defer src="/vendor/workspace.js"></script>
-    <script defer src="/reports.js"></script>
-    <script defer src="/campus.js"></script>
-    <script defer src="/extensions.js"></script>
-    <script defer src="/locales.js"></script>
-    <script defer src="/app.js"></script>
   </head>
   <body>
-    <a class="skip" href="#app">Skip to main content</a>
-    <header>
-      <a class="brand" href="/"
-        ><img src="/icon.svg" width="42" height="48" alt="" />EdUTEND</a
-      >
-      <div id="identity"></div>
-    </header>
-    <main id="app" tabindex="-1">
-      <section class="hero">
-        <p class="eyebrow">University services</p>
-        <h1>Academic attendance portal</h1>
-        <p>
-          Access your class timetable, attendance records and absence requests
-          in one place.
-        </p>
-      </section>
-      <section class="panel login">
-        <p class="eyebrow">Institutional access</p>
-        <h2>Sign in</h2>
-        <p>Use the account issued by your university.</p>
-        <form id="login">
-          <label
-            >University email<input
-              name="email"
-              type="email"
-              autocomplete="username"
-              placeholder="name@university.ac.za"
-              required
-          /></label>
-          <label for="password">Password</label>
-          <div class="password">
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-            /><button type="button" id="reveal" aria-controls="password">
-              Show
-            </button>
-          </div>
-          <button type="submit">
-            Sign in <span aria-hidden="true">→</span>
-          </button>
-          <p id="login-error" role="alert"></p>
-        </form>
-        <details>
-          <summary>Need help signing in?</summary>
-          <p>
-            For a new account or a password reset, contact your university’s
-            EdUTEND administrator. Use your full university email address.
-          </p>
-        </details>
-        <button class="secondary" id="saved">View offline timetable</button>
-        <div id="cached"></div>
-      </section>
-    </main>
-    <div id="notice" role="status" aria-live="polite"></div>
-    <footer>
-      <span>EdUTEND 5.0</span
-      ><span id="health" role="status">Checking service…</span
-      ><span>South African Standard Time</span>
-    </footer>
+    <div id="root"></div>
+    <noscript>Enable JavaScript to open EdUTEND.</noscript>
   </body>
 </html>

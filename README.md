@@ -25,7 +25,7 @@ The optional OpenID Connect adapter requires OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_S
 
 ### Offline and accessible workflows
 
-Load a lecturer register online first. Select students while disconnected in the same tab and return online to confirm. A conflicting mark rejects the entire batch. The student can save the open class reference as a review draft and submit a dispute when connected. Drafts live in session storage. Automatic background attendance submission is disabled. The student guide has five language options. The main interface remains in English and translations need campus review.
+Load a lecturer register online first. Select students while disconnected in the same tab and return online to confirm. A conflicting mark rejects the entire batch. The student can save the open class reference as a review draft and submit a dispute when connected. Drafts live in session storage. Automatic background attendance submission is disabled. The interface offers five language options with English fallback. Translations need campus review.
 
 ### Release checks
 
@@ -34,7 +34,7 @@ Run npm ci and npm run build. Run node qa/cohort.js for an isolated 5,000-row SQ
 
 ## Public and authenticated surfaces
 
-The root is a public introduction. Use /portal.html for university access and /setup.html for one-time administrator bootstrap. Setup is available only when the server permits it and requires the configured one-time code. No public registration, role switcher or test data is bundled. The Vite-built TypeScript and React workspace extends the existing forms and API. The application release is 5.0 and the database remains at revision 4.
+The root is a public introduction. Use /portal.html for university access and /setup.html for one-time administrator bootstrap. Setup is available only when the server permits it and requires the configured one-time code. No public registration, role switcher or test data is bundled. Vite builds one React and TypeScript application from ui/main.tsx for the landing page, access, setup and all role workspaces. Language selection is available on the landing page and in the signed-in workspace. Access pages respect the saved preference. The offline timetable opens at /portal.html#saved. The application release is 5.0 and the database remains at revision 4.
 
 ## How it works
 

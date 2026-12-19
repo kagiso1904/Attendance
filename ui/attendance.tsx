@@ -1,0 +1,657 @@
+import React, { useRef, useState, useEffect } from "react";
+import {
+  Field,
+  Panel,
+  Button,
+  Form,
+  Module,
+  Pager,
+  Row,
+  api,
+  useSession,
+  Select,
+  t,
+  date,
+  reason,
+} from "./core";
+import { Kind } from "./admin";
+import { Table } from "./tables";
+import { csvValue } from "./downloads";
+type Decoder = typeof import("jsqr").default;
+declare global {
+  interface Window {
+    jsQR?: Decoder;
+  }
+}
+let decodePromise: Promise<Decoder> | undefined;
+function decoder() {
+  if (!decodePromise)
+    decodePromise = new Promise<Decoder>((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "/vendor/jsqr.js";
+      s.onload = () =>
+        window.jsQR
+          ? resolve(window.jsQR)
+          : reject(Error("Camera unavailable"));
+      s.onerror = () => {
+        decodePromise = undefined;
+        reject(Error("Connect to the internet to load this feature."));
+      };
+      document.head.appendChild(s);
+    });
+  return decodePromise;
+}
+function Camera({ close }: { close: () => void }) {
+  const video = useRef<HTMLVideoElement>(null),
+    dialog = useRef<HTMLDialogElement>(null);
+  const { execute, notify } = useSession();
+  useEffect(() => {
+    const v = video.current!,
+      sheet = dialog.current!;
+    sheet.showModal();
+    let done = false,
+      frame = 0,
+      feed: MediaStream | undefined;
+    function stop() {
+      done = true;
+      cancelAnimationFrame(frame);
+      feed?.getTracks().forEach((track) => track.stop());
+      v.srcObject = null;
+    }
+    async function scan() {
+      const decode = await decoder();
+      if (done) return;
+      feed = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      if (done) {
+        stop();
+        return;
+      }
+      v.srcObject = feed;
+      await v.play();
+      const canvas = document.createElement("canvas"),
+        ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      let previous = 0;
+      function tick(now: number) {
+        if (done) return;
+        if (v.readyState >= 2 && now - previous > 180 && v.videoWidth) {
+          previous = now;
+          canvas.width = Math.min(720, v.videoWidth);
+          canvas.height = Math.round(
+            (v.videoHeight * canvas.width) / v.videoWidth,
+          );
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const qr = decode(
+            ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+            canvas.width,
+            canvas.height,
+          );
+          if (qr) {
+            stop();
+            close();
+            void execute("checkin", { token: qr.data }).catch((e) =>
+              notify(reason(e)),
+            );
+            return;
+          }
+        }
+        frame = requestAnimationFrame(tick);
+      }
+      if (!done) frame = requestAnimationFrame(tick);
+    }
+    void scan().catch(() => {
+      if (!done) {
+        close();
+        notify(
+          t("Camera scanning unavailable; paste the current code instead"),
+        );
+      }
+    });
+    const hide = () => {
+      if (document.hidden) {
+        stop();
+        close();
+      }
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      stop();
+      sheet.close();
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", hide);
+    };
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="finder"
+      aria-label={t("Scan QR using camera")}
+      onCancel={close}
+    >
+      <video ref={video} autoPlay muted playsInline />
+      <button className="secondary" onClick={close}>
+        {t("Close")}
+      </button>
+    </dialog>
+  );
+}
+function Start({ slot, tutor = false }: { slot?: Row; tutor?: boolean }) {
+  const { data } = useSession();
+  return (
+    <Form
+      action="session.create"
+      extra={
+        slot ? { slot: slot.id, module: slot.module_id, label: slot.label } : {}
+      }
+      submit={
+        slot
+          ? t("Open") + " " + slot.code
+          : tutor
+            ? "Start tutorial"
+            : "Open session"
+      }
+    >
+      {!slot && (
+        <>
+          <Module items={tutor ? data.tutorModules : data.modules} />
+          <Field label="Session title" name="label" />
+        </>
+      )}
+      <Kind />
+      <Field
+        type="number"
+        name="minutes"
+        label="Duration in minutes"
+        min={1}
+        max={240}
+        defaultValue={slot || tutor ? 50 : 15}
+      />
+      <Field
+        type="number"
+        name="late"
+        label="Late after (minutes)"
+        min={0}
+        max={240}
+        defaultValue={slot ? 10 : 5}
+      />
+    </Form>
+  );
+}
+export function Attendance() {
+  const { me, data, execute, open, low, notify, draft, receipt } = useSession();
+  const [camera, setCamera] = useState(false);
+  const staff = me.role !== "student";
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setClock(Date.now()), 15000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <>
+      {receipt && (
+        <section className="receipt wide" role="status">
+          <strong>
+            {t("Attendance recorded")} · {t(receipt.status)}
+          </strong>
+          <span>
+            {[receipt.code, receipt.label, date(receipt.recorded_at)]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <small>{t("Refresh for updated totals")}</small>
+        </section>
+      )}
+      {staff ? (
+        <Panel title="Open attendance session">
+          <Start />
+        </Panel>
+      ) : (
+        <Panel title="Check in to class" wide>
+          <p>
+            {t(
+              "Scan the rotating QR displayed by your lecturer or paste its current code.",
+            )}
+          </p>
+          <button
+            onClick={() =>
+              low
+                ? notify(
+                    t(
+                      "Use the attendance code or turn off low-data mode in Privacy.",
+                    ),
+                  )
+                : setCamera(true)
+            }
+          >
+            {t("Scan QR using camera")}
+          </button>
+          {camera && <Camera close={() => setCamera(false)} />}
+          <Form action="checkin" submit="Submit attendance">
+            <Field name="token" label="Attendance code" autoComplete="off" />
+          </Form>
+        </Panel>
+      )}
+      {staff && !!data.tutorModules?.length && (
+        <Panel title="Tutor sessions">
+          <Start tutor />
+          {data.tutorSessions?.map((s) => (
+            <div key={s.id}>
+              <p>{s.label}</p>
+              <Button label="Display code" click={() => open("qr", s)} />
+              <Button
+                label="Close class"
+                click={() => execute("session.close", { session: s.id })}
+              />
+            </div>
+          ))}
+        </Panel>
+      )}
+      {staff && draft && (
+        <Panel title="Unsubmitted register">
+          <Button
+            label="Review register"
+            click={() => open("register", { id: draft.session })}
+          />
+        </Panel>
+      )}
+      <Panel title="Academic modules">
+        <Table
+          head={["Code", "Module", "Term", "Lecturer"]}
+          rows={data.modules.map((m) => [m.code, m.title, m.term, m.lecturer])}
+        />
+      </Panel>
+      <Panel title="Attendance sessions" wide>
+        <Table
+          head={["Module", "Session", "Date", "Status", "Actions"]}
+          rows={data.sessions.slice(0, 25).map((s) => {
+            const active = !s.closed_at && Date.parse(s.ends_at) > clock;
+            return [
+              s.code,
+              [s.label, s.receipt && date(s.receipt)]
+                .filter(Boolean)
+                .join(" · "),
+              date(s.starts_at),
+              staff
+                ? t(s.cancelled ? "Cancelled" : active ? "Open" : "Closed") +
+                  " · " +
+                  s.attended +
+                  "/" +
+                  s.enrolled
+                : s.my_status,
+              s.cancelled ? (
+                t("Cancelled")
+              ) : (
+                <div className="actions">
+                  {staff ? (
+                    <>
+                      {active && (
+                        <>
+                          <Button label="QR" click={() => open("qr", s)} />
+                          <Button
+                            label="Close"
+                            click={() =>
+                              execute("session.close", { session: s.id })
+                            }
+                          />
+                        </>
+                      )}
+                      <Button label="Roster" click={() => open("roster", s)} />
+                      <Button
+                        label="Manual register"
+                        click={() => open("register", s)}
+                      />
+                      <Button
+                        label="Cancel class"
+                        click={() => open("cancel", s)}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      {s.my_status === "absent" && !s.requested && (
+                        <Button
+                          label="Request absence"
+                          click={() => open("absence", s)}
+                        />
+                      )}
+                      {active ? (
+                        <Button
+                          label="Save review draft"
+                          click={() => execute("claim", { session: s.id })}
+                        />
+                      ) : (
+                        <Button
+                          label="Dispute"
+                          click={() => open("dispute", s)}
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              ),
+            ];
+          })}
+        />
+        <Pager name="sessions" />
+      </Panel>
+    </>
+  );
+}
+function Projector({ row, close }: { row: Row; close: () => void }) {
+  const { data, me, execute } = useSession();
+  const [qr, set] = useState<Row>(),
+    [seconds, tick] = useState(0),
+    [error, fail] = useState("");
+  const item = data.sessions.find((s) => s.id === row.id) || row;
+  useEffect(() => {
+    let cancelled = false,
+      timeout: number,
+      expiry = 0;
+    async function update() {
+      try {
+        const value = await api("qr", { session: row.id });
+        if (cancelled) return;
+        expiry = Date.now() + value.expires_in * 1000;
+        set(value);
+        tick(value.expires_in);
+        fail("");
+        timeout = window.setTimeout(update, value.expires_in * 1000 + 100);
+      } catch (e) {
+        if (cancelled) return;
+        set(undefined);
+        fail(reason(e));
+        if (!/closed/i.test(reason(e)))
+          timeout = window.setTimeout(update, 5000);
+      }
+    }
+    void update();
+    const interval = setInterval(
+      () => tick(Math.max(0, Math.ceil((expiry - Date.now()) / 1000))),
+      250,
+    );
+    return () => {
+      if (document.fullscreenElement)
+        void document.exitFullscreen().catch(() => {});
+      cancelled = true;
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [row.id]);
+  return (
+    <>
+      <p className="eyebrow">{me.institution}</p>
+      <h2>
+        {item.code} · {item.label}
+      </h2>
+      {error && <p role="alert">{error}</p>}
+      {qr && seconds > 0 ? (
+        <>
+          <img id="qrimage" src={qr.image} alt={t("Attendance QR code")} />
+          <p id="countdown">
+            {t("New code in")} {seconds}s
+          </p>
+          <strong id="live">
+            {qr.attended} {t("of")} {qr.enrolled} {t("checked in")}
+          </strong>
+          <details>
+            <summary>{t("Manual code")}</summary>
+            <code>{qr.token}</code>
+          </details>
+        </>
+      ) : (
+        !error && <p>{t("Updating…")}</p>
+      )}
+      <Button
+        label="Full screen"
+        click={() =>
+          document.documentElement
+            .requestFullscreen?.()
+            .catch((e) => fail(reason(e)))
+        }
+      />
+      <Button label="Leave display" click={close} />
+      <Button
+        label="Close session"
+        click={() => execute("session.close", { session: row.id })}
+      />
+    </>
+  );
+}
+async function downloadRoster(session: string) {
+  await api("export", { report: "Roster", format: "roster" });
+  const { roster } = await api<{ roster: Row[] }>("roster", { session });
+  const blob = new Blob(
+    [
+      [
+        "Name,Email,Status",
+        ...roster.map((r) =>
+          [r.name, r.email, r.status].map(csvValue).join(","),
+        ),
+      ].join("\r\n"),
+    ],
+    { type: "text/csv;charset=utf-8" },
+  );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "attendance-" + session + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function Roster({ session, manual }: { session: string; manual: boolean }) {
+  const { me, draft } = useSession();
+  const [rows, set] = useState<Row[]>(),
+    [err, fail] = useState(""),
+    [rev, refresh] = useState(0);
+  useEffect(() => {
+    let stale = false;
+    set(undefined);
+    fail("");
+    api("roster", { session })
+      .then((r) => {
+        if (!stale) set(r.roster);
+      })
+      .catch((e) => {
+        if (!stale) fail(reason(e));
+      });
+    return () => {
+      stale = true;
+    };
+  }, [session, rev]);
+  if (err) return <p role="alert">{err}</p>;
+  if (!rows) return <p>{t("Please wait…")}</p>;
+  if (manual) {
+    if (draft && draft.session !== session)
+      return <p>{t("Submit or clear the saved class register first.")}</p>;
+    const remaining = rows.filter(
+      (x) => ["pending", "absent"].includes(x.status) && !x.recorded,
+    );
+    return (
+      <>
+        <h2>{t("Lecturer register")}</h2>
+        <p>
+          {t(
+            "Load before going offline. Mark students present in this tab. Only identifiers are kept until you submit online or close this tab. Existing marks are protected.",
+          )}
+        </p>
+        {remaining.length ? (
+          <Form
+            action="register"
+            extra={{ session }}
+            submit="Confirm and submit"
+            onEdit={(f) =>
+              sessionStorage.setItem(
+                "edtDraft:" + me.id,
+                JSON.stringify({
+                  session,
+                  ids: new FormData(f).getAll("present"),
+                }),
+              )
+            }
+          >
+            {remaining.map((x) => (
+              <label key={x.id} className="check">
+                <input
+                  type="checkbox"
+                  name="present"
+                  value={x.id}
+                  defaultChecked={!!draft?.ids.includes(x.id)}
+                />
+                {x.name}
+              </label>
+            ))}
+            <Field
+              label="Reason for manual register"
+              name="reason"
+              maxLength={200}
+            />
+          </Form>
+        ) : (
+          <p>{t("All marks recorded.")}</p>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <h2>{t("Session roster")}</h2>
+      <p>
+        {["present", "late", "absent", "excused"]
+          .map((s) => t(s) + " " + rows.filter((x) => x.status === s).length)
+          .join(" · ")}
+      </p>
+      <div className="actions">
+        <Button label="Refresh" click={() => refresh(rev + 1)} />
+        <Button label="Export CSV" click={() => downloadRoster(session)} />
+      </div>
+      <Table
+        head={["Student", "Email", "Status"]}
+        rows={rows.map((r) => [r.name, r.email, r.status])}
+      />
+      <Form
+        action="correct"
+        extra={{ session }}
+        submit="Save audited correction"
+      >
+        <Select
+          label="Student"
+          name="student"
+          list={rows.map((x) => [x.id, x.name + " · " + x.email])}
+        />
+        <Select
+          label="Status"
+          name="status"
+          list={["present", "late", "absent", "excused"]}
+        />
+        <Field name="reason" label="Reason" maxLength={500} />
+      </Form>
+    </>
+  );
+}
+export function Detail({
+  kind,
+  row,
+  close,
+}: {
+  kind: string;
+  row: Row;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const session = row.id;
+  return (
+    <dialog
+      id="detail"
+      ref={ref}
+      className={kind === "qr" ? "hall panel" : "panel editor"}
+      aria-label={t("Details")}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      {kind !== "qr" && (
+        <button className="secondary closeDetail" onClick={close}>
+          {t("Close")}
+        </button>
+      )}
+      {kind === "qr" && <Projector row={row} close={close} />}
+      {kind === "start" && (
+        <>
+          <h2>
+            {row.code} · {row.label}
+          </h2>
+          <Start slot={row} />
+        </>
+      )}
+      {(kind === "register" || kind === "roster") && (
+        <Roster session={session} manual={kind === "register"} />
+      )}
+      {kind === "note" && (
+        <>
+          <h2>
+            {row.student} · {row.code}
+          </h2>
+          <Form
+            action="followup"
+            extra={{ student: row.student_id, module: row.module_id }}
+            submit="Save note"
+          >
+            <Field label="Private staff note" name="note" maxLength={500} />
+            <Select label="State" name="state" list={["Open", "Resolved"]} />
+          </Form>
+        </>
+      )}
+      {["review", "dispute"].includes(kind) && (
+        <>
+          <h2>
+            {t(
+              kind === "review"
+                ? "Confirm attendance review"
+                : "Dispute attendance",
+            )}
+          </h2>
+          <Form
+            action="request"
+            submit="Send for review"
+            extra={{ session, category: "Attendance dispute" }}
+          >
+            <Field
+              name="detail"
+              maxLength={500}
+              label={
+                kind === "review"
+                  ? "Explain the connection issue"
+                  : "What needs correcting?"
+              }
+            />
+          </Form>
+        </>
+      )}
+      {["cancel", "absence"].includes(kind) && (
+        <>
+          <h2>
+            {t(
+              kind === "cancel"
+                ? "Cancel class and exclude it from reports"
+                : "Request an excused absence",
+            )}
+          </h2>
+          <Form
+            action={kind === "cancel" ? "session.cancel" : "absence"}
+            extra={{ session }}
+            submit={kind === "cancel" ? "Cancel this class" : "Submit request"}
+          >
+            <Field label="Reason" name="reason" maxLength={500} />
+          </Form>
+        </>
+      )}
+    </dialog>
+  );
+}

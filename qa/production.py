@@ -10,11 +10,11 @@ with sync_playwright() as p:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/api',lambda r:r.fulfill(json={'setupAvailable':True}) if r.request.method=='GET' else r.fulfill(status=401,json={'error':'Sign in required'}))
     page.set_default_timeout(4000)
-    for asset in ('practice.js','practice.svg'):
+    for asset in ('practice.js','practice.svg','app.js','extensions.js','reports.js','locales.js','campus.js','vendor/zip.js'):
         assert page.request.get(origin+'/'+asset).status==404
     for role in ['student','admin','lecturer']:
         page.goto(origin+'/?demo='+role)
-        assert page.locator('.intro').is_visible()
+        page.wait_for_selector('.intro')
         assert not page.locator('[href*="demo="], .dashboard, .preview').count()
     for language in ['zu','xh','st','af','en']:
         page.select_option('#locale',language)
@@ -22,6 +22,17 @@ with sync_playwright() as p:
     page.locator('.intro .cta').click()
     page.wait_for_selector('#login')
     assert not page.locator('[name=setup_code], .preview').count()
+    page.goto(origin+'/portal.html#saved')
+    page.wait_for_selector('#cached')
+    assert page.locator('#locale, header select').count()==0
+    for width in (1500,390):
+        page.set_viewport_size({"width":width,"height":850})
+        page.evaluate('document.fonts.ready')
+        assert page.locator('header .brand').evaluate('el=>el.scrollHeight<=el.querySelector("img").height+2')
+        assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    assert 'No timetable saved' in page.locator('#cached').inner_text()
+    page.locator('#reveal').click()
+    assert page.locator('#password').get_attribute('type')=='text'
     page.goto(origin+'/portal.html?demo=admin')
     page.wait_for_selector('#login')
     assert not page.locator('.dashboard').count()

@@ -1,13 +1,4 @@
-(() => {
-  const languages = {
-    en: "English",
-    zu: "isiZulu",
-    xh: "isiXhosa",
-    st: "Sesotho",
-    af: "Afrikaans",
-  };
-  const labels = new Map(
-    `Sign in|Ngena|Ngena|Kena|Meld aan
+export const phrases = `Sign in|Ngena|Ngena|Kena|Meld aan
 University email|I-imeyili yasenyuvesi|I-imeyili yaseyunivesithi|Imeile ea univesithi|Universiteitse-pos
 Password|Iphasiwedi|Igama lokugqitha|Phasewete|Wagwoord
 Show|Veza|Bonisa|Bontša|Wys
@@ -487,113 +478,21 @@ All|Konke|Konke|Tsohle|Alles
 Select page|Khetha ikhasi|Khetha iphepha|Khetha leqephe|Kies bladsy
 Discard unsaved changes?|Lahla izinguquko ezingagciniwe?|Lahla utshintsho olungagcinwanga?|Lahla liphetoho tse sa bolokoang?|Gooi ongestoorde wysigings weg?
 Your session expires in five minutes. Save your work.|Isikhathi sakho siphela ngemizuzu emihlanu. Gcina umsebenzi wakho.|Ixesha lakho liphela kwimizuzu emihlanu. Gcina umsebenzi wakho.|Nako e fela ka metsotso e mehlano. Boloka mosebetsi oa hao.|Jou sessie verval oor vyf minute. Stoor jou werk.
-Participation|Ukubamba iqhaza|Ukuthatha inxaxheba|Seabo|Deelname`
-      .split("\n")
-      .map((line) => {
-        const cols = line.split("|");
-        return [cols[0].toLowerCase(), cols];
-      }),
-  );
-  window.Five?.init([...labels.values()]);
-  if (document.body.classList.contains("front") && "serviceWorker" in navigator)
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
-  const picker = document.createElement("select");
-  picker.id = "locale";
-  picker.setAttribute("aria-label", "Language");
-  for (const [code, name] of Object.entries(languages))
-    picker.add(new Option(name, code));
-  document.querySelector("#identity").before(picker);
-  picker.value = Object.hasOwn(languages, localStorage.edtLang)
-    ? localStorage.edtLang
-    : "en";
-  const originals = new WeakMap(),
-    attrs = new WeakMap();
-  for (const [a, b] of Object.entries({
-    "Session is closed": "Session closed",
-    "New password must contain 12–128 characters":
-      "Password must contain 12–128 characters",
-    "Initial password must contain 12–128 characters":
-      "Password must contain 12–128 characters",
-    admin: "Administrator",
-  }))
-    labels.set(a.toLowerCase(), labels.get(b.toLowerCase()));
-  const lookup = (s) =>
-    labels.get(s.toLowerCase())?.[picker.selectedIndex] ?? s;
-  function translate(s) {
-    if (!s || !picker.selectedIndex) return s;
-    const key = s.trim().replace(/\s+/g, " ");
-    let v = lookup(key);
-    if (!labels.has(key.toLowerCase())) {
-      if (/^Remove read notifications older than [0-9]+ days/.test(key))
-        v = lookup(key.replace(/[0-9]+/, "#")).replace(
-          "#",
-          key.match(/[0-9]+/)[0],
-        );
-      else if (/^\d+ of \d+ (eligible|checked in)$/.test(key))
-        v = key.replace(/of|eligible|checked in/g, lookup);
-      else if (key.endsWith("Recovery assumes you attend each future class."))
-        v = key
-          .split(". Recovery")
-          .map((a, i) => lookup(i ? "Recovery" + a : a + "."))
-          .join(" ");
-      else if (key.includes(" · "))
-        v = key.split(" · ").map(translate).join(" · ");
-      else
-        v = key.replace(
-          /^(Default target|Page|Attendance recorded|New code in)(?=[ :])|\b(unread|target|absent|present|late|excused|rows|admin|lecturer|student)$/gi,
-          (m) => lookup(m === "admin" ? "Administrator" : m),
-        );
-    }
-    return s.replace(s.trim(), v);
-  }
-  window.edtText = translate;
-  window.edtLocale = () => picker.value + "-ZA";
-  const confirmOriginal = window.confirm.bind(window);
-  window.confirm = (s) => confirmOriginal(translate(s));
-  const skip =
-    "script,style,code,pre,textarea,#translation,#guide option,.letter p,.case p[translate=no],#locale option,.brand,[translate=no],[contenteditable]";
-  function apply(root) {
-    if (root.nodeType !== 1 || root.closest(skip)) return;
-    for (const el of [root, ...root.querySelectorAll("*")]) {
-      if (el.closest(skip)) continue;
-      if (el.id === "guide" && typeof languageHelp !== "undefined") {
-        el.value = picker.selectedOptions[0].textContent;
-        document
-          .querySelector("#translation")
-          ?.replaceChildren(languageHelp[el.value]);
-      }
-      if (el.tagName === "OPTION" && !el.hasAttribute("value"))
-        el.value = el.textContent;
-      for (const prop of ["aria-label", "placeholder", "title"]) {
-        if (!el.hasAttribute(prop)) continue;
-        const a = attrs.get(el) || {};
-        a[prop] ??= el.getAttribute(prop);
-        attrs.set(el, a);
-        el.setAttribute(prop, translate(a[prop]));
-      }
-      for (const n of el.childNodes) {
-        if (n.nodeType !== 3 || !n.data.trim()) continue;
-        const source = originals.get(n) ?? n.data;
-        originals.set(n, source);
-        const next = translate(source);
-        if (next !== n.data) n.data = next;
-      }
-    }
-  }
-  function refresh() {
-    document.documentElement.lang = window.edtLocale();
-    document.title = "EdUTEND | " + translate("Academic attendance portal");
-    apply(document.body);
-  }
-  picker.onchange = () => {
-    localStorage.edtLang = picker.value;
-    refresh();
-  };
-  new MutationObserver((records) => {
-    const roots = new Set();
-    for (const r of records)
-      for (const n of r.addedNodes) roots.add(n.nodeType === 1 ? n : r.target);
-    for (const r of roots) if (r.isConnected) apply(r);
-  }).observe(document.body, { subtree: true, childList: true });
-  refresh();
-})();
+Participation|Ukubamba iqhaza|Ukuthatha inxaxheba|Seabo|Deelname
+No timetable saved on this device.|Ayikho ithayimithebula egcinwe kule divayisi.|Akukho thayimthebhile igciniweyo kwesi sixhobo.|Ha ho lenaneo la litlelase le bolokiloeng sesebelisoeng sena.|Geen rooster op hierdie toestel gestoor nie.
+Account settings|Izilungiselelo ze-akhawunti|Iisetingi zeakhawunti|Litlhophiso tsa akhaonto|Rekeninginstellings
+Attendance QR code|Ikhodi ye-QR yokuba khona|Ikhowudi ye-QR yokubakho|Khoutu ea QR ea ho ba teng|QR-kode vir bywoning
+Cancelled|Kukhanseliwe|Irhoxisiwe|E hlakotsoe|Gekanselleer
+Check records before resubmitting.|Hlola amarekhodi ngaphambi kokuthumela futhi.|Hlola iirekhodi phambi kokuba uphinde uthumele.|Hlahloba lirekoto pele u romela hape.|Kontroleer rekords voor jy weer indien.
+Close class|Vala ikilasi|Vala iklasi|Koala tlelase|Sluit klas
+Contact your university administrator for assistance.|Xhumana nomphathi wenyuvesi yakho ukuze uthole usizo.|Qhagamshelana nomlawuli weyunivesithi yakho ukuze ufumane uncedo.|Ikopanye le motsamaisi oa univesithi ea hau ho fumana thuso.|Kontak jou universiteitsadministrateur vir hulp.
+Display code|Bonisa ikhodi|Bonisa ikhowudi|Bontša khoutu|Wys kode
+Important announcement in your inbox.|Kunesimemezelo esibalulekile ebhokisini lakho lokungenayo.|Kukho isaziso esibalulekileyo kwibhokisi yakho yemiyalezo.|Ho na le tsebiso ea bohlokoa ka lebokoseng la hau la melaetsa.|Belangrike aankondiging in jou inkassie.
+Insufficient cohort size for this view.|Iqembu lincane kakhulu kulokhu kubuka.|Iqela lincinci kakhulu kulo mboniso.|Sehlopha se senyenyane haholo bakeng sa pono ena.|Die groep is te klein vir hierdie aansig.
+New inbox notice. Refresh to read it.|Kunesaziso esisha. Vuselela ukuze usifunde.|Kukho isaziso esitsha. Hlaziya ukuze usifunde.|Ho na le tsebiso e ncha. Nchafatsa ho e bala.|Nuwe kennisgewing. Verfris om dit te lees.
+No matches|Akukho okufanayo|Akukho zingqamaniso|Ha ho liphetho|Geen resultate
+Review and submit|Buyekeza bese uthumela|Hlola uze ungenise|Hlahloba ebe u romela|Hersien en dien in
+Submit or clear the saved class register first.|Thumela noma usule irejista yekilasi egciniwe kuqala.|Ngenisa okanye ucime irejista yeklasi egciniweyo kuqala.|Romela kapa u hlakole rejisetara e bolokiloeng ea tlelase pele.|Dien eers die gestoorde klasregister in of vee dit uit.
+Tutor sessions|Izikhathi zokufundiswa|Iiseshoni zomhlohli oncedisayo|Linako tsa thupelo|Tutorsessies
+Update|Buyekeza|Hlaziya|Nchafatsa|Werk by
+Next steps overdue|Izinyathelo ezilandelayo ezidlulelwe isikhathi|Amanyathelo alandelayo aphelelwe lixesha|Mehato e latelang e siiloeng ke nako|Agterstallige opvolgstappe`;

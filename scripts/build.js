@@ -1,8 +1,3 @@
-require("fs").mkdirSync("public/vendor", { recursive: true });
-require("fs").copyFileSync(
-  "node_modules/fflate/umd/index.js",
-  "public/vendor/zip.js",
-);
 const fs = require("node:fs"),
   path = require("node:path"),
   cp = require("node:child_process");

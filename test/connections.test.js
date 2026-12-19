@@ -193,7 +193,7 @@ test("Teams obtains a short-lived app token and follows only Graph pages", async
   assert.equal(calls, 3);
 });
 test("each translation row contains all five languages", () => {
-  const source = require("node:fs").readFileSync("public/locales.js", "utf8");
+  const source = require("node:fs").readFileSync("ui/strings.ts", "utf8");
   const catalogue = source.split(String.fromCharCode(96))[1].split("\n");
   assert.ok(catalogue.length > 440);
   for (const row of catalogue)

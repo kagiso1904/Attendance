@@ -24,6 +24,9 @@ with TemporaryDirectory() as folder, sync_playwright() as p:
     f.locator('[name=label]').fill('Practical')
     click('Open session')
     page.wait_for_selector('#qrimage')
+    if page.evaluate("document.fullscreenEnabled"):
+     click("Full screen")
+     page.wait_for_function("!!document.fullscreenElement")
     click('Leave display')
    if name=='Attendance' and role=='student':
     page.locator('[name=token]').fill('DEMO');click('Submit attendance')

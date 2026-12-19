@@ -1,16 +1,34 @@
-function sheet() {
-  const key = {
-    Module: "module_id",
-    Department: "department",
-    Lecturer: "lecturer",
-    Semester: "term",
-    Student: "student_id",
-  }[reportType];
+import { Dashboard, Account, Filters, percent, rollup, date, t } from "./core";
+import * as fflate from "fflate";
+type Cell = string | number;
+const e = (x: unknown) =>
+  String(x ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+export function csvValue(v: unknown) {
+  let t = String(v ?? "");
+  if (/^[\s]*[=+\-@]/.test(t) || /^[\t\r\n]/.test(t)) t = "'" + t;
+  return '"' + t.replace(/"/g, '""') + '"';
+}
+export function sheet(data: Dashboard, reportType: string): Cell[][] {
+  const key = (
+    {
+      Module: "module_id",
+      Department: "department",
+      Lecturer: "lecturer",
+      Semester: "term",
+      Student: "student_id",
+    } as Record<string, string>
+  )[reportType];
   if (key)
     return [
       [reportType, "Attended", "Eligible", "Excused", "Attendance"],
       ...rollup(data.report, key).map((r) => {
-        const x = data.report.find((v) => v[key] === r.name);
+        const x = data.report.find((v) => v[key] === r.name)!;
         return [
           key === "module_id"
             ? x.code + " · " + x.term
@@ -71,44 +89,10 @@ function sheet() {
     ]),
   ];
 }
-function reports() {
-  const [head, ...body] = sheet();
-  return panel(
-    me.institution + " · " + (filters.term || "All terms"),
-    '<div class="actions"><label>Report<select id="reportType">' +
-      choices(
-        [
-          "Module",
-          "Individual",
-          "Semester",
-          "Absences",
-          ...(me.role === "student"
-            ? []
-            : ["Student", "Department", "Lecturer", "Interventions"]),
-        ],
-        reportType,
-      ) +
-      "</select></label>" +
-      button("export", "csv", "CSV") +
-      button("export", "xlsx", "Excel") +
-      button("export", "pdf", "Print / PDF") +
-      "</div><p>" +
-      e(reportType) +
-      " · " +
-      body.length +
-      " rows" +
-      "</p>" +
-      table(
-        head,
-        body.map((row) => "<tr>" + row.map(cell).join("") + "</tr>"),
-      ),
-    true,
-  );
-}
-function workbook(rows) {
+function workbook(rows: Cell[][]) {
   const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
     rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  const link = (type, path) =>
+  const link = (type: string, path: string) =>
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' +
     rel +
     "/" +
@@ -155,25 +139,60 @@ function workbook(rows) {
     ),
   );
 }
-async function exportReport(type) {
-  if (type === "xlsx") await vendor("zip");
+export async function exportReport(
+  type: string,
+  reportType: string,
+  data: Dashboard,
+  me: Account,
+  filters: Filters,
+) {
   if (type === "pdf") return window.print();
   const rows = [
-    [
-      me.institution,
-      filters.term || window.edtText("All terms"),
-      window.edtText(reportType),
-    ],
-    ...sheet().map((row, i) => (i ? row : row.map(window.edtText))),
+    [me.institution, filters.term || t("All terms"), t(reportType)],
+    ...sheet(data, reportType).map((row, i) =>
+      i ? row : row.map((x) => t(String(x))),
+    ),
   ];
   const blob = new Blob([
     type === "csv"
       ? "\uFEFF" + rows.map((row) => row.map(csvValue).join(",")).join("\r\n")
-      : workbook(rows),
+      : new Uint8Array(workbook(rows)),
   ]);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "EdUTEND-" + reportType + "." + type;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+export function calendar(data: Dashboard) {
+  const stamp = (t: string | number) =>
+    new Date(t).toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const safe = (v: string) =>
+    String(v)
+      .replace(/\\/g, "\\\\")
+      .replace(/[\r\n]+/g, " ")
+      .replace(/([;,])/g, "\\$1");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//EdUTEND//Timetable//EN",
+  ];
+  for (const t of data.schedule)
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:" + safe(t.id) + "@edutend",
+      "DTSTAMP:" + stamp(Date.now()),
+      "DTSTART:" + stamp(t.starts_at),
+      "SUMMARY:" + safe(t.code + " " + t.label),
+      "LOCATION:" + safe(t.room),
+      "END:VEVENT",
+    );
+  lines.push("END:VCALENDAR", "");
+  const a = document.createElement("a");
+  a.download = "EdUTEND.ics";
+  a.href = URL.createObjectURL(
+    new Blob([lines.join("\r\n")], { type: "text/calendar" }),
+  );
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }

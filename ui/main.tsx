@@ -1,0 +1,819 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  Home as HomeIcon,
+  Mail,
+  ChartColumn,
+  ClipboardList,
+  Settings,
+  Users,
+  ShieldCheck,
+  HeartHandshake,
+  PanelLeft,
+  Landmark,
+  Plug,
+  History,
+  GraduationCap,
+  FileText,
+  QrCode,
+} from "lucide-react";
+import { Landing } from "./Landing";
+import { Access, Brand } from "./access";
+import { Sheet } from "./workspace";
+import {
+  Account,
+  ApiError,
+  Dashboard,
+  Filters,
+  Row,
+  Session,
+  Controls,
+  api,
+  t,
+  locale,
+  LocaleContext,
+  Language,
+  lang,
+  reason,
+  readStore,
+  percent,
+  risk,
+  rollup,
+  date,
+  useSession,
+  Button,
+} from "./core";
+import { Admin } from "./admin";
+import { Attendance, Detail } from "./attendance";
+import {
+  Home,
+  Insights,
+  Support,
+  Reports,
+  Services,
+  Inbox,
+  Timetable,
+  Requests,
+} from "./academic";
+const routes: Record<string, [React.ElementType, React.ElementType]> = {
+  Overview: [Home, HomeIcon],
+  Attendance: [Attendance, ClipboardCheck],
+  Timetable: [Timetable, CalendarDays],
+  Inbox: [Inbox, Mail],
+  Requests: [Requests, ClipboardList],
+  "Student services": [Services, GraduationCap],
+  Insights: [Insights, ChartColumn],
+  Support: [Support, HeartHandshake],
+  Reports: [Reports, FileText],
+  University: [Admin, Landmark],
+  Directory: [Admin, Users],
+  Connections: [Admin, Plug],
+  Audit: [Admin, History],
+  Privacy: [Admin, ShieldCheck],
+  Settings: [Admin, Settings],
+};
+const isFront = document.body.classList.contains("front");
+function App() {
+  const [language, setLanguage] = useState(lang);
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale();
+    document.title = "EdUTEND | " + t("Academic attendance portal");
+  }, [language]);
+  return (
+    <LocaleContext.Provider value={setLanguage}>
+      {isFront ? <Landing /> : <Portal />}
+    </LocaleContext.Provider>
+  );
+}
+function Portal() {
+  const [user, set] = useState<Account>(),
+    [checking, check] = useState(true);
+  const [message, tell] = useState("");
+  const timer = useRef<number>(0);
+  function notify(s: string) {
+    clearTimeout(timer.current);
+    tell(s);
+    timer.current = window.setTimeout(() => tell(""), 6500);
+  }
+  async function refresh() {
+    set(await api<Account>("me"));
+  }
+  useEffect(() => {
+    void refresh()
+      .catch((e) => {
+        if (e.status !== 401) notify(reason(e));
+      })
+      .finally(() => check(false));
+    return () => clearTimeout(timer.current);
+  }, []);
+  useEffect(() => {
+    if (!user?.session_expiry) return;
+    const left = Date.parse(user.session_expiry) - Date.now();
+    const warn = window.setTimeout(
+      () => notify(t("Your session expires in five minutes. Save your work.")),
+      Math.max(0, left - 300000),
+    );
+    const end = window.setTimeout(
+      () => {
+        set(undefined);
+        notify(t("Session expired"));
+      },
+      Math.max(0, left),
+    );
+    return () => {
+      clearTimeout(warn);
+      clearTimeout(end);
+    };
+  }, [user?.session_expiry]);
+  async function logout() {
+    try {
+      await api("logout");
+      for (const prefix of ["edtWatch:", "edtClaim:", "edtDraft:"])
+        sessionStorage.removeItem(prefix + user?.id);
+      localStorage.removeItem("edtSchedule");
+      tell("");
+      set(undefined);
+      history.replaceState(null, "", "/portal.html");
+    } catch (e) {
+      notify(reason(e));
+    }
+  }
+  if (checking && location.hash !== "#saved")
+    return <main className="loading" aria-busy="true" />;
+  return (
+    <>
+      {!user || user.must_change ? (
+        <Access me={user} logout={logout} refresh={refresh} />
+      ) : (
+        <Workspace
+          key={user.id}
+          me={user}
+          logout={logout}
+          notify={notify}
+          expire={() => set(undefined)}
+        />
+      )}
+      <div role="status" aria-live="polite" id="notice">
+        {message}
+      </div>
+    </>
+  );
+}
+type Pending = {
+  action: string;
+  body: Row;
+  state: "waiting" | "sending" | "failed";
+  error?: string;
+};
+type Props = {
+  me: Account;
+  logout: () => void;
+  notify: (s: string) => void;
+  expire: () => void;
+};
+function Workspace({ me: initial, logout, notify, expire }: Props) {
+  const [me, account] = useState(initial),
+    [data, snapshot] = useState<Dashboard>();
+  const [tab, page] = useState("Overview"),
+    [filters, saveFilter] = useState<Filters>({
+      term: localStorage.getItem("edtTerm:" + me.id) || "",
+    });
+  const [busy, loading] = useState(false),
+    [error, fail] = useState("");
+  const [modal, display] = useState<{ kind: string; row: Row }>(),
+    [receipt, record] = useState<Row>();
+  const [pending, queue] = useState<Pending>(),
+    [online, connect] = useState(navigator.onLine);
+  const [watch, alerts] = useState(
+      sessionStorage.getItem("edtWatch:" + me.id) === "on",
+    ),
+    [low, reduce] = useState(localStorage.edtLow === "1");
+  const [rev, bump] = useState(0);
+  const seq = useRef(0),
+    unsaved = useRef(false),
+    sending = useRef(false),
+    alive = useRef(true);
+  const dirty = (v: boolean) => {
+    unsaved.current = v;
+  };
+  const safe = () => !unsaved.current || confirm(t("Discard unsaved changes?"));
+  const reset = () => {
+    dirty(false);
+    display(undefined);
+    bump((v) => v + 1);
+  };
+  function go(dest: string) {
+    if (!safe()) return;
+    reset();
+    page(dest);
+    record(undefined);
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(".topline h1")
+        ?.focus({ preventScroll: true }),
+    );
+  }
+  function open(kind: string, row: Row) {
+    if (!safe()) return;
+    dirty(false);
+    display({ kind, row });
+  }
+  async function load(next = filters) {
+    const id = ++seq.current;
+    loading(true);
+    fail("");
+    try {
+      let d = await api<Dashboard>("dashboard", { ...next, queuedBy: me.id });
+      if (next.term && !d.terms.some((r) => r.term === next.term)) {
+        next = {};
+        d = await api<Dashboard>("dashboard", { queuedBy: me.id });
+      }
+      if (id !== seq.current || !alive.current) return;
+      localStorage.setItem("edtTerm:" + me.id, next.term || "");
+      snapshot(d);
+      saveFilter(next);
+      const important = d.inbox.find(
+        (n) => !n.seen && n.priority === "Important",
+      );
+      if (
+        important &&
+        sessionStorage.getItem("edtAlert:" + me.id) !== important.id
+      ) {
+        notify(t("Important announcement in your inbox."));
+        sessionStorage.setItem("edtAlert:" + me.id, important.id);
+      }
+    } catch (e) {
+      if (id !== seq.current) return;
+      if (e instanceof ApiError && [401, 403].includes(e.status)) {
+        expire();
+        return;
+      }
+      fail(reason(e));
+    } finally {
+      if (id === seq.current) loading(false);
+    }
+  }
+  useEffect(() => {
+    alive.current = true;
+    document.body.classList.add("signed");
+    void load();
+    const network = () => connect(navigator.onLine);
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) location.reload();
+    };
+    window.addEventListener("online", network);
+    window.addEventListener("offline", network);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      alive.current = false;
+      seq.current++;
+      window.removeEventListener("online", network);
+      window.removeEventListener("offline", network);
+      window.removeEventListener("pageshow", restore);
+      document.body.classList.remove("signed", "fold");
+      delete document.body.dataset.page;
+      delete document.body.dataset.palette;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    document.body.dataset.page = tab;
+    document.body.dataset.palette = data?.brand.palette || "Forest";
+    document.title = t(tab) + " | EdUTEND";
+  }, [tab, data, lang()]);
+  useEffect(() => {
+    function prevent(e: BeforeUnloadEvent) {
+      if (unsaved.current || pending) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    }
+    window.addEventListener("beforeunload", prevent);
+    return () => window.removeEventListener("beforeunload", prevent);
+  }, [pending]);
+  useEffect(() => {
+    if (!watch || low || !online || !data) return;
+    let last = "";
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const { items } = await api<{ items: Row[] }>("notices.recent", {
+          queuedBy: me.id,
+        });
+        const fresh = items.find((i) => !data.inbox.some((n) => n.id === i.id));
+        if (fresh && fresh.id !== last) {
+          last = fresh.id;
+          notify(t("New inbox notice. Refresh to read it."));
+        }
+      } catch {}
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [watch, low, online, data]);
+  const draftKey = "edtDraft:" + me.id,
+    claimKey = "edtClaim:" + me.id;
+  function clearDraft(action: string, b: Row) {
+    if (action === "register") sessionStorage.removeItem(draftKey);
+    if (action === "request" && b.session === readStore(claimKey, ""))
+      sessionStorage.removeItem(claimKey);
+  }
+  useEffect(() => {
+    if (!pending || !online || pending.state !== "waiting" || sending.current)
+      return;
+    sending.current = true;
+    queue({ ...pending, state: "sending" });
+    api(pending.action, pending.body)
+      .then(async () => {
+        if (!alive.current) return;
+        clearDraft(pending.action, pending.body);
+        queue(undefined);
+        notify(t("Submission received"));
+        if (!unsaved.current) await load();
+      })
+      .catch((e) => queue({ ...pending, state: "failed", error: reason(e) }))
+      .finally(() => (sending.current = false));
+  }, [online, pending]);
+  async function execute(action: string, b: Row = {}) {
+    if (!data) return;
+    switch (action) {
+      case "theme":
+        localStorage.edtDark = document.body.classList.toggle("dark")
+          ? "1"
+          : "0";
+        return;
+      case "low":
+        localStorage.edtLow = low ? "0" : "1";
+        reduce(!low);
+        return;
+      case "watch":
+        sessionStorage.setItem("edtWatch:" + me.id, watch ? "off" : "on");
+        alerts(!watch);
+        return;
+      case "clear":
+        if (pending?.state === "sending") throw Error("Please wait…");
+        if (pending && !confirm(t("Discard pending submission"))) return;
+        queue(undefined);
+        sessionStorage.removeItem(draftKey);
+        sessionStorage.removeItem(claimKey);
+        localStorage.removeItem("edtSchedule");
+        notify(t("Saved schedule and draft removed"));
+        return;
+      case "offline":
+        localStorage.setItem(
+          "edtSchedule",
+          JSON.stringify(
+            data.schedule
+              .filter((s) => Date.parse(s.starts_at) > Date.now())
+              .map((s) => [s.code, date(s.starts_at), s.room]),
+          ),
+        );
+        notify(
+          t("Timetable saved. Open Offline timetable from the sign-in page."),
+        );
+        return;
+      case "claim":
+        sessionStorage.setItem(claimKey, JSON.stringify(b.session));
+        notify(
+          t(
+            "Saved in this tab. Reconnect, then open Student services to submit. No attendance recorded.",
+          ),
+        );
+        return;
+      case "search":
+        return load({ ...filters, search: b.search, users: 0 });
+      case "identity": {
+        const file = b.logo as File;
+        if (file?.size > 18000) throw Error("Choose a PNG up to 18 KB.");
+        b.logo =
+          file?.size && b.remove !== "yes"
+            ? await new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(r.result);
+                r.onerror = () => reject(Error("Invalid field"));
+                r.readAsDataURL(file);
+              })
+            : "";
+        break;
+      }
+      case "import":
+        b.records = b.records
+          .trim()
+          .split(/\r?\n/)
+          .map((line: string) => {
+            const [name, email, password] = line.split("\t");
+            return { name, email, password };
+          });
+        break;
+      case "checkin":
+        if (!navigator.onLine)
+          throw Error(
+            "Offline. No attendance recorded. Ask your lecturer to use the manual register, or send a review request when online.",
+          );
+        break;
+      case "register":
+        if (!b.ids?.length || b.ids.length > 500)
+          throw Error("Select 1–500 students");
+        break;
+    }
+    const queued =
+      action === "register" ||
+      (action === "request" && b.category === "Attendance dispute");
+    if (queued && pending)
+      throw Error("Finish or discard the pending submission first.");
+    if (queued && !navigator.onLine) {
+      if (
+        confirm(
+          t(
+            "Send this once when connected? Keep this tab open. Closing or reloading clears the pending submission.",
+          ),
+        )
+      ) {
+        queue({ action, body: { ...b, queuedBy: me.id }, state: "waiting" });
+        reset();
+      }
+      return;
+    }
+    const prompts: Record<string, string> = {
+      "session.close": "Close this attendance session?",
+      purge: "Permanently remove expired read notices?",
+    };
+    if (
+      (prompts[action] ||
+        [
+          "withdraw",
+          "correct",
+          "import",
+          "announce",
+          "session.cancel",
+          "register",
+          "sync",
+          "resolve",
+          "absence.review",
+        ].includes(action)) &&
+      !confirm(
+        t(prompts[action] || "Confirm this update for your institution?"),
+      )
+    )
+      return;
+    let r: Row;
+    try {
+      r = await api(action, { ...b, queuedBy: me.id });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expire();
+      throw e;
+    }
+    if (!alive.current) return;
+    clearDraft(action, b);
+    reset();
+    if (action === "checkin" && r.session_id) {
+      const session = data.sessions.find((x) => x.id === r.session_id);
+      record({ ...session, ...r });
+      snapshot({
+        ...data,
+        inbox: [{ ...r, priority: "Normal", seen: false }, ...data.inbox],
+        sessions: data.sessions.map((s) =>
+          s.id === r.session_id
+            ? { ...s, my_status: r.status, receipt: r.recorded_at }
+            : s,
+        ),
+      });
+      if (!matchMedia("(prefers-reduced-motion:reduce)").matches)
+        navigator.vibrate?.(50);
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (action === "policy") account({ ...me, institution: b.institution });
+    if (action === "session.create") {
+      page("Attendance");
+      display({ kind: "qr", row: { id: r.id, label: b.label } });
+    }
+    if (action === "correct" || action === "session.close")
+      display({ kind: "roster", row: { id: b.session } });
+    notify(t("Saved successfully"));
+    await load(
+      action === "session.create" ? { ...filters, sessions: 0 } : filters,
+    );
+  }
+  if (!data)
+    return (
+      <main className={error ? "dashboard" : "loading"} aria-busy={busy}>
+        {error && (
+          <>
+            <p role="alert">{error}</p>
+            <button onClick={() => void load()}>{t("Refresh")}</button>
+            <button onClick={logout}>{t("Sign out")}</button>
+          </>
+        )}
+      </main>
+    );
+  const staff = me.role !== "student",
+    admin = me.role === "admin";
+  const tabs = Object.keys(routes).filter((s) => {
+    if (["University", "Directory", "Connections", "Audit"].includes(s))
+      return admin;
+    if (s === "Support") return staff;
+    if (s === "Insights")
+      return (
+        admin ||
+        data.duties.some((d) =>
+          ["Dean", "Auditor", "Head of department", "Coordinator"].includes(
+            d.duty,
+          ),
+        )
+      );
+    return true;
+  });
+  const totals = rollup(data.report, "all")[0];
+  const metrics = [
+    [
+      "Attendance",
+      percent(totals?.hits, totals?.total),
+      "Default target " + data.target + "%",
+      "Reports",
+    ],
+    [
+      "Active classes",
+      String(data.activity.active),
+      staff ? "Manage sessions" : "Check in",
+      "Attendance",
+    ],
+    ["Requests", String(data.pending), "Awaiting review", "Requests"],
+    [
+      staff ? "Review flags" : "Modules to review",
+      String(data.report.filter(risk).length),
+      staff ? "Activity rules" : "View progress",
+      staff ? "Support" : "Reports",
+    ],
+  ];
+  const m: Controls = {
+    me,
+    data,
+    tab,
+    tabs,
+    metrics,
+    date,
+    go,
+    open,
+    logout: () => {
+      if (safe() && (!pending || confirm(t("Discard pending submission"))))
+        logout();
+    },
+    filters,
+    filter: (next) => {
+      if (safe()) {
+        reset();
+        record(undefined);
+        void load(next);
+      }
+    },
+    execute,
+    notify,
+    dirty,
+    low,
+    watch,
+    draft: readStore(draftKey, undefined),
+    claim: readStore(claimKey, undefined),
+    receipt,
+  };
+  const Page = routes[tabs.includes(tab) ? tab : "Overview"][0];
+  return (
+    <Session.Provider value={m}>
+      <Shell busy={busy} online={online}>
+        {error && (
+          <p className="wide" role="alert">
+            {error}
+          </p>
+        )}
+        {pending && (
+          <div className="wide panel" id="pendingSync" role="status">
+            {pending.state === "failed"
+              ? t("Check records before resubmitting.") + " " + pending.error
+              : t(
+                  pending.state === "waiting"
+                    ? "Waiting for connection"
+                    : "Please wait…",
+                )}{" "}
+            {pending.state !== "sending" && (
+              <Button
+                label="Discard pending submission"
+                click={() => queue(undefined)}
+              />
+            )}
+          </div>
+        )}
+        <Page key={tab + rev} />
+        {modal && (
+          <Detail
+            key={modal.kind + rev}
+            kind={modal.kind}
+            row={modal.row}
+            close={() => {
+              if (safe()) reset();
+            }}
+          />
+        )}
+      </Shell>
+    </Session.Provider>
+  );
+}
+function Shell({
+  busy,
+  online,
+  children,
+}: {
+  busy: boolean;
+  online: boolean;
+  children: React.ReactNode;
+}) {
+  const m = useSession(),
+    { data: d, me, tabs, go, tab, filters, filter } = m;
+  const [fold, setFold] = useState(localStorage.edtFold === "1"),
+    [search, query] = useState("");
+  const ref = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    document.body.classList.toggle("fold", fold);
+    localStorage.edtFold = fold ? "1" : "0";
+  }, [fold]);
+  useEffect(() => {
+    query("");
+  }, [tab]);
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        ref.current?.focus();
+      }
+      if (e.key === "Escape") query("");
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, []);
+  const results = [
+    ...tabs.map((x) => [t(x), x]),
+    ...d.modules.map((x) => [x.code + " · " + x.title, "Attendance"]),
+  ]
+    .filter(([n]) => n.toLowerCase().includes(search.trim().toLowerCase()))
+    .slice(0, 7);
+  const groups: Record<string, string> = {
+    Requests: "Student services",
+    Reports: "Reports",
+    University: "Administration",
+    Privacy: "Account",
+  };
+  return (
+    <>
+      <a className="skip" href="#app">
+        {t("Skip to main content")}
+      </a>
+      <header>
+        <Brand name={d.brand.portal_title} icon={d.brand.emblem} />
+        <Language />
+        <div id="identity">
+          <div id="tray">
+            <Sheet m={m} />
+          </div>
+        </div>
+      </header>
+      <main id="app" className="dashboard" tabIndex={-1}>
+        <aside>
+          <div className="asideTitle">
+            <span>{t(me.role === "admin" ? "Administrator" : me.role)}</span>
+            <button
+              className="iconButton"
+              aria-label={t("Workspace")}
+              id="fold"
+              aria-expanded={!fold}
+              onClick={() => setFold(!fold)}
+            >
+              <PanelLeft size={18} />
+            </button>
+          </div>
+          <nav aria-label={t("Workspace")}>
+            {tabs.map((s) => {
+              const Icon = routes[s][1];
+              return (
+                <React.Fragment key={s}>
+                  {groups[s] && <small>{t(groups[s])}</small>}
+                  <button
+                    data-id={s}
+                    title={t(s)}
+                    aria-label={t(s)}
+                    aria-current={s === tab ? "page" : "false"}
+                    onClick={() => go(s)}
+                  >
+                    <Icon size={18} />
+                    <span>{t(s)}</span>
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </nav>
+        </aside>
+        <article aria-busy={busy}>
+          <div className="toolbar">
+            <div className="jump">
+              <input
+                type="search"
+                ref={ref}
+                placeholder={t("Search modules and pages") + " · Ctrl K"}
+                id="jump"
+                value={search}
+                onChange={(e) => query(e.target.value)}
+                aria-label={t("Search modules and pages")}
+              />
+              <div id="results">
+                {search.trim() ? (
+                  results.length ? (
+                    results.map(([name, dest], i) => (
+                      <button
+                        key={i}
+                        onClick={() => {
+                          query("");
+                          go(dest);
+                        }}
+                      >
+                        {name}
+                      </button>
+                    ))
+                  ) : (
+                    <p>{t("No matches")}</p>
+                  )
+                ) : null}
+              </div>
+            </div>
+            <span id="network" role="status">
+              {!online && t("Offline · Changes are not submitted")}
+            </span>
+          </div>
+          <div className="topline">
+            <div>
+              <p className="eyebrow">{me.institution}</p>
+              <h1 tabIndex={-1}>{t(tab)}</h1>
+            </div>
+            <div className="actions">
+              <label>
+                {t("Academic term")}
+                <select
+                  id="term"
+                  value={filters.term || ""}
+                  onChange={(e) => filter({ term: e.target.value })}
+                >
+                  <option value="">{t("All terms")}</option>
+                  {d.terms.map((x) => (
+                    <option key={x.term} value={x.term}>
+                      {x.term}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => filter(filters)}
+              >
+                {t("Refresh")}
+              </button>
+            </div>
+          </div>
+          <div className="grid">{children}</div>
+        </article>
+        {me.role === "student" && (
+          <div className="studentDock" aria-label={t("Student shortcuts")}>
+            {[
+              "Overview",
+              "Timetable",
+              "Attendance",
+              "Inbox",
+              "Student services",
+            ].map((s, i) => {
+              const Icon = i === 2 ? QrCode : routes[s][1];
+              return (
+                <button
+                  key={s}
+                  aria-current={s === tab ? "page" : "false"}
+                  onClick={() => go(s)}
+                >
+                  <Icon size={18} />
+                  <span>
+                    {t(["Home", "Schedule", "Check in", "Messages", "Help"][i])}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </main>
+      <footer>
+        <span>EdUTEND 5.0</span>
+        <span>{t("South African Standard Time")}</span>
+      </footer>
+    </>
+  );
+}
+if (!isFront && localStorage.edtDark === "1")
+  document.body.classList.add("dark");
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+createRoot(document.getElementById("root")!).render(<App />);
