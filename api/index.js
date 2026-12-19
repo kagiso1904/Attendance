@@ -139,7 +139,7 @@ async function handler(req, res) {
             .rowCount;
           return res.status(200).json({
             service: "EdUTEND",
-            version: "4.0",
+            version: "5.0",
             sso: require("../lib/sso").enabled,
             database: "ready",
             setupAvailable: !exists && Boolean(process.env.EDUTEND_SETUP_HASH),
@@ -206,7 +206,7 @@ async function handler(req, res) {
     const c = db();
     const u = (
       await c.query(
-        "SELECT u.*,i.name institution,i.target FROM users u JOIN auth_sessions a ON a.user_id=u.id JOIN institutions i ON i.id=u.institution_id WHERE a.token_hash=$1 AND a.expires_at>now() AND u.active",
+        "SELECT u.*,a.expires_at session_expiry,i.name institution,i.target FROM users u JOIN auth_sessions a ON a.user_id=u.id JOIN institutions i ON i.id=u.institution_id WHERE a.token_hash=$1 AND a.expires_at>now() AND u.active",
         [key],
       )
     ).rows[0];
@@ -222,6 +222,7 @@ async function handler(req, res) {
       return res.status(200).json({
         id: u.id,
         name: u.name,
+        session_expiry: u.session_expiry,
         role: u.role,
         institution: u.institution,
         must_change: u.must_change,

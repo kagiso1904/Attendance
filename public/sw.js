@@ -1,4 +1,4 @@
-const version = "edt-shell-v4.2";
+const version = "edt-shell-v5.0";
 const shell = [
   "/",
   "/style.css",
@@ -9,13 +9,20 @@ const shell = [
   "/locales.js",
   "/app.js",
   "/campus.js",
-  "/practice.js",
+  "/vendor/workspace.js",
+  "/five.css",
+  "/portal.html",
+  "/vendor/quad.svg",
   "/reports.js",
   "/icon.svg",
   "/manifest.webmanifest",
 ];
 self.addEventListener("install", (ev) =>
-  ev.waitUntil(caches.open(version).then((c) => c.addAll(shell))),
+  ev.waitUntil(
+    caches
+      .open(version)
+      .then((c) => c.addAll(shell).then(() => self.skipWaiting())),
+  ),
 );
 self.addEventListener("activate", (ev) =>
   ev.waitUntil(

@@ -46,24 +46,6 @@ function campusPanels(admin, staff, pick) {
     const upcoming = data.schedule
       .filter((s) => new Date(s.starts_at) > new Date())
       .slice(0, 3);
-    html +=
-      '<section class="wide agenda"><div><p class="eyebrow">Academic diary · SAST</p><h2>' +
-      e(
-        new Date().toLocaleDateString(window.edtLocale(), {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          timeZone: "Africa/Johannesburg",
-        }),
-      ) +
-      '</h2></div><div class="actions">' +
-      button("tab", "Inbox", inbox.filter((x) => !x.seen).length + " unread") +
-      button(
-        "tab",
-        staff ? "Student services" : "Attendance",
-        staff ? "Review cases" : "Class check-in",
-      ) +
-      "</div></section>";
     if (!staff)
       html += panel(
         "My academic plan",
@@ -253,7 +235,9 @@ function campusPanels(admin, staff, pick) {
       inbox
         .map(
           (n) =>
-            '<section class="letter"><div>' +
+            '<section class="letter" data-notice="' +
+            e(n.id) +
+            '"><div>' +
             tag(
               n.seen
                 ? "Read"
@@ -556,7 +540,7 @@ function campusReady() {
         (document.querySelector("#translation").textContent =
           languageHelp[ev.target.value]),
     );
-  if (!demo) {
+  {
     const fresh = data.inbox.find((x) => !x.seen && x.priority === "Important");
     if (fresh && sessionStorage.getItem("edtAlert:" + me.id) !== fresh.id) {
       msg("Important announcement in your inbox.");
@@ -570,7 +554,7 @@ function campusReady() {
     results.innerHTML = q
       ? [
           ...Array.from(app.querySelectorAll("nav button"), (x) => [
-            x.dataset.id,
+            window.edtText(x.dataset.id),
             x.dataset.id,
           ]),
           ...data.modules.map((m) => [m.code + " · " + m.title, "Attendance"]),

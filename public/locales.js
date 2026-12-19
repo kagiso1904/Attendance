@@ -48,8 +48,6 @@ Language|Ulimi|Ulwimi|Puo|Taal
 Administrator|Umlawuli|Umlawuli|Motsamaisi|Administrateur
 Workspace|Indawo yokusebenza|Indawo yokusebenza|Sebaka sa mosebetsi|Werkruimte
 Search modules and pages|Sesha amamojuli namakhasi|Khangela iimodyuli namaphepha|Batla limojule le maqephe|Soek modules en bladsye
-Sample campus · Fictional records|Ikhampasi eyisibonelo · Amarekhodi aqanjiwe|Ikhampasi yomzekelo · Iirekhodi eziyintsomi|Khampase ea mohlala · Lirekoto tse iqapetsoeng|Voorbeeldkampus · Fiktiewe rekords
-Exit demo|Phuma kusibonelo|Phuma kumzekelo|Tsoa mohlaleng|Verlaat demonstrasie
 All terms|Wonke amathemu|Zonke iikota|Likotara tsohle|Alle kwartale
 Default target|Umgomo ojwayelekile|Injongo emiselweyo|Sepheo sa kamehla|Verstekdoelwit
 Active classes|Amakilasi aqhubekayo|Iiklasi eziqhubekayo|Litlelase tse tsoelang pele|Aktiewe klasse
@@ -226,12 +224,9 @@ Enrol student|Bhalisa umfundi|Bhalisa umfundi|Ngolisa moithuti|Skryf student in
 Registered users|Abasebenzisi ababhalisile|Abasebenzisi ababhalisiweyo|Basebelisi ba ngolisitsoeng|Geregistreerde gebruikers
 Name|Igama|Igama|Lebitso|Naam
 University connections|Ukuxhumana kwenyuvesi|Uqhagamshelwano lweyunivesithi|Likhokahano tsa univesithi|Universiteitskoppelings
-Preview the handover requirements below. Examples use fictional records. Live transfers, identity checks and official decisions are disabled.|Hlola izidingo ngezansi. Izibonelo ziqanjiwe. Ukudlulisa imininingwane, ukuqinisekisa ubunikazi nezinqumo ezisemthethweni kukhutshaziwe.|Hlola iimfuno ngezantsi. Imizekelo iyintsomi. Uthumelo lwedatha, ukuqinisekisa isazisi nezigqibo ezisemthethweni zivaliwe.|Hlahloba litlhoko ka tlase. Mehlala e iqapetsoe. Phetiso, netefatso le liqeto tsa semmuso li koetsoe.|Sien vereistes hieronder. Voorbeelde is fiktief. Oordragte, identiteitskontroles en amptelike besluite is afgeskakel.
-Download sample mappings|Landa izibonelo zokumatanisa|Khuphela imizekelo yokuthelekisa|Khoasolla mehlala ea khokahano|Laai voorbeeldkoppelings af
 Disabled|Kukhutshaziwe|Kuvaliwe|E koetsoe|Gedeaktiveer
 Course enrolments|Ukubhaliswa kwezifundo|Ubhaliso lwezifundo|Ngoliso ea lithuto|Kursusinskrywings
 Course ID and enrolment consent|I-ID yesifundo nemvume yokubhalisa|I-ID yesifundo nemvume yobhaliso|ID ea thuto le tumello ea ngoliso|Kursus-ID en inskrywingstoestemming
-Preview sample mapping|Buka isibonelo|Jonga umzekelo|Sheba mohlala|Bekyk voorbeeld
 Activate|Vula|Vula|Bulela|Aktiveer
 Class membership|Amalungu ekilasi|Amalungu eklasi|Litho tsa tlelase|Klaslede
 Learn deployment and course permissions|Ukufakwa kwe-Learn nezimvume zesifundo|Ufakelo lwe-Learn neemvume zesifundo|Kenyelletso ea Learn le litumello tsa thuto|Learn-installasie en kursustoegang
@@ -276,7 +271,6 @@ Attendance target (%)|Umgomo wokuba khona (%)|Injongo yobukho (%)|Sepheo sa bote
 Save policy|Gcina inqubomgomo|Gcina umgaqo|Boloka leano|Stoor beleid
 Appearance|Ukubukeka|Inkangeleko|Ponahalo|Voorkoms
 Switch light / dark|Shintsha ukukhanya / ubumnyama|Tshintsha ukukhanya / ubumnyama|Fetola khanya / lefifi|Wissel lig / donker
-Use DEMO to check in|Sebenzisa i-DEMO ukubhalisa|Sebenzisa i-DEMO ukubhalisa|Sebelisa DEMO ho ngolisa|Gebruik DEMO om aan te meld
 Check in|Bhalisa ubukhona|Bhalisa ubukho|Ngolisa boteng|Meld aan
 Modules to review|Amamojuli adinga ukuhlolwa|Iimodyuli ezifuna uphononongo|Limojule tsa tlhahlobo|Modules vir hersiening
 View progress|Buka inqubekela phambili|Jonga inkqubela|Sheba tsoelo-pele|Bekyk vordering
@@ -323,8 +317,6 @@ University SSO · awaiting approval|I-SSO yenyuvesi · kulindwe imvume|I-SSO yey
 Need help signing in?|Udinga usizo lokungena?|Ufuna uncedo lokungena?|U hloka thuso ho kena?|Hulp nodig om aan te meld?
 For a new account or a password reset, contact your university’s EdUTEND administrator. Use your full university email address.|Cela i-akhawunti entsha noma iphasiwedi kumlawuli we-EdUTEND enyuvesi. Sebenzisa ikheli lakho eligcwele lasenyuvesi.|Cela iakhawunti entsha okanye igama lokugqitha kumlawuli we-EdUTEND eyunivesithi. Sebenzisa idilesi yakho epheleleyo yaseyunivesithi.|Bakeng sa ak'haonte e ncha kapa phasewete, ikopanye le motsamaisi oa EdUTEND. Sebelisa aterese e felletseng ea imeile ea univesithi.|Kontak jou universiteit se EdUTEND-administrateur vir ’n nuwe rekening of wagwoordherstel. Gebruik jou volle universiteitse-posadres.
 View offline timetable|Buka uhlelo olugciniwe|Jonga ithayimthebhile egciniweyo|Sheba lenaneo le bolokiloeng|Bekyk vanlyn rooster
-Explore a sample campus|Hlola ikhampasi eyisibonelo|Hlola ikhampasi yomzekelo|Hlahloba khampase ea mohlala|Verken ’n voorbeeldkampus
-Try a role using fictional records.|Zama indima ngamarekhodi aqanjiwe.|Zama indima ngeerekhodi eziyintsomi.|Leka karolo ka lirekoto tse iqapetsoeng.|Probeer ’n rol met fiktiewe rekords.
 Checking service…|Isevisi iyahlolwa…|Kuhlolwa inkonzo…|Ho hlahlojoa tšebeletso…|Diens word nagegaan…
 Attendance service online|Isevisi yokuba khona iyasebenza|Inkonzo yobukho iyasebenza|Tšebeletso ea boteng ea sebetsa|Bywoningsdiens aanlyn
 Service unavailable|Isevisi ayitholakali|Inkonzo ayifumaneki|Tšebeletso ha e fumanehe|Diens onbeskikbaar
@@ -453,13 +445,58 @@ Saved schedule and draft removed|Uhlelo nohlaka kususiwe|Ithayimthebhile noyilo 
 Live university integrations are disabled|Ukuxhumana kwenyuvesi kuvaliwe|Uqhagamshelwano lweyunivesithi luvaliwe|Likhokahano tsa univesithi li koetsoe|Universiteitskoppelings is afgeskakel
 University returned incomplete or invalid data|Idatha yenyuvesi ayiphelele noma ayilungile|Idatha yeyunivesithi ayiphelelanga okanye ayichanekanga|Data ea univesithi ha ea fella kapa e fosahetse|Universiteitsdata onvolledig of ongeldig
 Use the attendance code or turn off low-data mode in Privacy.|Sebenzisa ikhodi noma uvale ukonga idatha ngaphansi kobumfihlo.|Sebenzisa ikhowudi okanye ucime ukonga idatha phantsi kobumfihlo.|Sebelisa khoutu kapa u time poloko ea data ho Lekunutu.|Gebruik die kode of skakel databesparing onder Privaatheid af.
-Connect to the internet to load this feature.|Xhuma ku-inthanethi ukuze usebenzise lesi sici.|Qhagamshela kwi-intanethi ukuze usebenzise eli nqaku.|Hokela inthaneteng ho sebelisa sena.|Koppel aan die internet om dié funksie te laai.`
+Connect to the internet to load this feature.|Xhuma ku-inthanethi ukuze usebenzise lesi sici.|Qhagamshela kwi-intanethi ukuze usebenzise eli nqaku.|Hokela inthaneteng ho sebelisa sena.|Koppel aan die internet om dié funksie te laai.
+Campus life|Impilo yasekhampasini|Ubomi basekhampasini|Bophelo khampaseng|Kampuslewe
+Getting started|Ukuqala|Ukuqalisa|Ho qala|Aan die gang
+South African higher education|Imfundo ephakeme yaseNingizimu Afrika|Imfundo ephakamileyo yaseMzantsi Afrika|Thuto e phahameng Afrika Boroa|Suid-Afrikaanse hoër onderwys
+Every lecture|Zonke izifundo|Zonke izifundo|Thuto ka ’ngoe|Elke lesing
+counts.|zibalulekile.|zibalulekile.|e bohlokoa.|tel.
+Check in to class, follow your attendance and get support from your university. All in one place.|Bhalisa ekilasini, ulandelele ukuba khona kwakho, uthole nosizo lwenyuvesi endaweni eyodwa.|Bhalisa eklasini, ulandelele ubukho bakho uze ufumane inkxaso yeyunivesithi kwindawo enye.|Ngolisa boteng, bona rekoto ea hao ’me u fumane thuso univesithing sebakeng se le seng.|Meld by die klas aan, volg jou bywoning en kry ondersteuning van jou universiteit op een plek.
+Open my portal|Vula iphothali yami|Vula iphothali yam|Bula porothale ea ka|Open my portaal
+How it works|Kusebenza kanjani|Isebenza njani|E sebetsa joang|Hoe dit werk
+Students|Abafundi|Abafundi|Baithuti|Studente
+Lecturers|Abafundisi|Abahlohli|Barupeli|Dosente
+Universities|Amanyuvesi|Iiyunivesithi|Liunivesithi|Universiteite
+Find your next class, scan the attendance code and track your progress.|Thola ikilasi elilandelayo, skena ikhodi ulandelele inqubekela phambili yakho.|Fumana iklasi elandelayo, skena ikhowudi ulandelele inkqubela yakho.|Fumana tlelase e latelang, skena khoutu ’me u latele tsoelo-pele ea hao.|Vind jou volgende klas, skandeer die kode en volg jou vordering.
+Start a session, follow live check-ins and review absence requests.|Qala isifundo, ubone abafikayo bese uhlola izicelo zokungabikho.|Qalisa isifundo, ubone abafikayo uze uhlole izicelo zokungabikho.|Qala thuto, bona ba fihlang ’me u hlahlobe likopo tsa ho ba sieo.|Begin ’n sessie, volg aanmeldings regstreeks en hersien afwesigheidsversoeke.
+Manage academic rules and see participation across faculties.|Phatha imithetho yezifundo ubone ukuhlanganyela kwemikhakha.|Lawula imigaqo yezifundo uze ubone ukuthatha inxaxheba kwamacandelo.|Laola melao ea lithuto ’me u bone seabo sa mafapha.|Bestuur akademiese reëls en vergelyk deelname oor fakulteite heen.
+From sign-in to class|Ukusuka ekungeneni kuya ekilasini|Ukusuka ekungeneni ukuya eklasini|Ho tloha ho keneng ho ea tlelaseng|Van aanmelding tot klas
+Use your university account.|Sebenzisa i-akhawunti yakho yasenyuvesi.|Sebenzisa iakhawunti yakho yaseyunivesithi.|Sebelisa ak’haonte ea univesithi.|Gebruik jou universiteitsrekening.
+Enter the email address and password issued by your university.|Faka i-imeyili nephasiwedi enikezwe inyuvesi.|Faka i-imeyili negama lokugqitha olinikiweyo yiyunivesithi.|Kenya imeile le phasewete tseo u li filoeng ke univesithi.|Voer die e-posadres en wagwoord van jou universiteit in.
+Open your timetable.|Vula uhlelo lwakho.|Vula ithayimthebhile yakho.|Bula lenaneo la hao.|Maak jou rooster oop.
+Check the venue and start time for your next lecture.|Hlola indawo nesikhathi sesifundo sakho esilandelayo.|Hlola indawo nexesha lesifundo sakho esilandelayo.|Sheba sebaka le nako ea thuto e latelang.|Kyk waar en wanneer jou volgende lesing begin.
+Record your attendance.|Bhalisa ubukhona bakho.|Bhalisa ubukho bakho.|Ngolisa boteng ba hao.|Teken jou bywoning aan.
+Scan the current QR code or enter the text code. Wait for your receipt before leaving.|Skena i-QR noma ufake ikhodi. Linda isiqinisekiso ngaphambi kokuhamba.|Skena i-QR okanye ufake ikhowudi. Linda isiqinisekiso phambi kokuhamba.|Skena QR kapa kenya khoutu. Emela netefatso pele u tsamaea.|Skandeer die QR of voer die kode in. Wag vir bevestiging voor jy vertrek.
+Need help?|Udinga usizo?|Ufuna uncedo?|U hloka thuso?|Hulp nodig?
+How do I get an account?|Ngiyithola kanjani i-akhawunti?|Ndiyifumana njani iakhawunti?|Nka fumana ak’haonte joang?|Hoe kry ek ’n rekening?
+What if I lose my connection?|Uma nginqamukelwa ukuxhumana?|Xa ndiphulukana noqhagamshelo?|Ha khokahano e lahleha?|Wat as my verbinding wegval?
+Ask your lecturer to use the manual register. You can also request an attendance review when you reconnect.|Cela umfundisi asebenzise irejista yezandla. Uma usuxhunyiwe ungacela ukuhlolwa kobukhona.|Cela umhlohli asebenzise irejista yesandla. Ungacela ukuhlolwa kobukho xa uqhagamshelwe kwakhona.|Kopa morupeli ho sebelisa rejistara ea letsoho. U ka kopa tlhahlobo ea boteng ha u hoketsoe hape.|Vra jou dosent om die handregister te gebruik. Versoek ’n hersiening sodra jy weer aanlyn is.
+Who can see my records?|Ubani obona amarekhodi ami?|Ngubani obona iirekhodi zam?|Ke mang ea bonang lirekoto tsa ka?|Wie kan my rekords sien?
+Welcome|Siyakwamukela|Wamkelekile|Rea u amohela|Welkom
+Institution administration|Ukuphathwa kwesikhungo|Ulawulo lweziko|Tsamaiso ea setsi|Instellingsbestuur
+Teaching workspace|Indawo yokufundisa|Indawo yokufundisa|Sebaka sa ho ruta|Onderrigruimte
+Student portal|Iphothali yomfundi|Iphothali yomfundi|Porothale ea moithuti|Studenteportaal
+No upcoming classes scheduled for this term.|Awekho amakilasi azayo kule themu.|Akukho ziklasi zizayo kule kota.|Ha ho litlelase tse tlang kotareng ena.|Geen komende klasse vir hierdie kwartaal nie.
+Administration|Ukuphatha|Ulawulo|Tsamaiso|Administrasie
+Account|I-akhawunti|Iakhawunti|Ak’haonte|Rekening
+Compact view|Ukubuka okufushane|Umbono omfutshane|Ponahalo e nyane|Kompakte aansig
+Filter rows|Hlunga imigqa|Hluza imiqolo|Sefa mela|Filtreer rye
+Columns|Amakholomu|Iikholam|Likholomo|Kolomme
+Selected|Okukhethiwe|Okukhethiweyo|Tse khethiloeng|Gekies
+All|Konke|Konke|Tsohle|Alles
+Select page|Khetha ikhasi|Khetha iphepha|Khetha leqephe|Kies bladsy
+Discard unsaved changes?|Lahla izinguquko ezingagciniwe?|Lahla utshintsho olungagcinwanga?|Lahla liphetoho tse sa bolokoang?|Gooi ongestoorde wysigings weg?
+Your session expires in five minutes. Save your work.|Isikhathi sakho siphela ngemizuzu emihlanu. Gcina umsebenzi wakho.|Ixesha lakho liphela kwimizuzu emihlanu. Gcina umsebenzi wakho.|Nako e fela ka metsotso e mehlano. Boloka mosebetsi oa hao.|Jou sessie verval oor vyf minute. Stoor jou werk.
+Participation|Ukubamba iqhaza|Ukuthatha inxaxheba|Seabo|Deelname`
       .split("\n")
       .map((line) => {
         const cols = line.split("|");
         return [cols[0].toLowerCase(), cols];
       }),
   );
+  window.Five?.init([...labels.values()]);
+  if (document.body.classList.contains("front") && "serviceWorker" in navigator)
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
   const picker = document.createElement("select");
   picker.id = "locale";
   picker.setAttribute("aria-label", "Language");

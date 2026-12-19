@@ -1,3 +1,4 @@
+from fixtures import visit,navigate
 import os
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
@@ -7,12 +8,12 @@ with TemporaryDirectory() as folder, sync_playwright() as p:
   page=b.new_page(viewport={'width':390 if role=='student' else 1380,'height':840})
   page.on('pageerror',lambda x: print('ERROR',x))
   page.set_default_timeout(2500)
-  page.goto('http://localhost:8050/?demo='+role)
-  page.wait_for_selector('nav')
+  visit(page,role)
+  page.wait_for_selector('nav',state='attached')
   def click(t):page.get_by_role('button',name=t,exact=True).first.click()
   for name in page.locator('nav button').all_text_contents():
-   page.locator('nav').get_by_text(name,exact=True).click()
-   assert page.locator('h1').inner_text()==name
+   navigate(page,name)
+   assert page.locator('h1').text_content()==name
    assert page.evaluate('document.body.scrollWidth<=innerWidth'),name
    if name=='Reports':
     with page.expect_download() as d:click('Excel')
@@ -26,7 +27,7 @@ with TemporaryDirectory() as folder, sync_playwright() as p:
     click('Leave display')
    if name=='Attendance' and role=='student':
     page.locator('[name=token]').fill('DEMO');click('Submit attendance')
-    assert 'present' in page.locator('#notice').inner_text()
+    page.locator('.receipt').get_by_text('present',exact=False).first.wait_for()
   print(role,'OK')
   from zipfile import ZipFile
   with ZipFile(os.path.join(folder,'report.xlsx')) as book:

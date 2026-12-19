@@ -1,6 +1,6 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const { campusContracts, mapCampus } = require("../public/extensions");
+const { campusContracts, mapCampus } = require("./contracts");
 test("campus previews exclude extra fields and reject incomplete records", () => {
   for (const [name, , , row] of campusContracts) {
     const sample = mapCampus(name, row);

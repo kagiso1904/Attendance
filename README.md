@@ -1,4 +1,4 @@
-# EdUTEND 4.0
+# EdUTEND 5.0
 
 A South African university attendance workspace for administrators, lecturers and students. Original EdUTEND project credited to Code Crafters / Kay-M (MIT).
 ## University release
@@ -32,17 +32,9 @@ Load a lecturer register online first. Select students while disconnected in the
 Run npm ci and npm run build. Run node qa/cohort.js for an isolated 5,000-row SQL fixture. This is not a load test of 5,000 simultaneous browsers. Use the v4 upgrade script against an isolated v3 branch first, then apply in one transaction as the database owner. Verify the runtime role and scoped grants match the installation. The application build checks revision 4 and tests synthetic account workflows in a rolled-back savepoint. A code rollback can leave the additive v4 columns and tables in place. Reconcile cancelled classes before using legacy reports.
 
 
-## Explore in three minutes
+## Public and authenticated surfaces
 
-Open the deployment home page. Choose a practice role to explore fictional Kwezi University data in memory. No account or database is needed for the walkthrough. Reload to reset. The practice adapter simulates selected workflows. It never submits attendance to an institution.
-
-| Role | Try this |
-| --- | --- |
-| Administrator | Compare department rates and lecturer workloads. Export the module report to Excel. |
-| Lecturer | Start a scheduled class from Timetable, show the full-screen practice QR and close the session. Open Support and record a follow-up. |
-| Student | Review recovery targets. Enter DEMO on Attendance or scan the practice QR from a second device. |
-
-Practice mode has fixed sample metrics. Account administration, actual scans against a live session, persistent changes and offline timetable storage require a configured deployment. Never enter personal records into the practice workspace.
+The root is a public introduction. Use /portal.html for university access and /setup.html for one-time administrator bootstrap. Setup is available only when the server permits it and requires the configured one-time code. No public registration, role switcher or test data is bundled. The Vite-built TypeScript and React workspace extends the existing forms and API. The application release is 5.0 and the database remains at revision 4.
 
 ## How it works
 
@@ -69,14 +61,14 @@ Support flags are prompts for staff review. They have no automatic academic cons
 
 Use Node 22 and npm. Run npm ci, then npm run build. The build copies the local QR decoder and Excel compression library, checks JavaScript syntax and runs node --test. PGlite runs the PostgreSQL tests in memory without production credentials.
 
-For a static demo, serve public using python -m http.server 8050 --directory public and open http://localhost:8050/?demo=student. The static server has no API. For browser checks install Python Playwright and Chromium, then run python qa/browser.py with that server running. Set CHROME_PATH to use an existing Chromium binary.
+Serve dist with python -m http.server 8050 --directory dist after npm run build. With Python Playwright and Chromium installed, run python qa/browser.py, python qa/campus.py and python qa/languages.py. The tests inject synthetic responses on localhost only. Set CHROME_PATH for a custom browser executable. Never deploy the source folder. scripts/publish.js restricts the public output to explicitly listed files.
 
 ## Release and migration
 
 1. Use a dedicated PostgreSQL database. Keep EDUTEND_DATABASE_URL or DATABASE_URL in private environment settings. The first takes precedence. Use verified TLS. Keep preview and production records separate. Never commit credentials.
 2. Back up the target and test restoration. Rehearse npm run db:migrate on an isolated copy. The transaction adds the 3.0 objects and snapshots existing rosters once. **Version 2 has no enrolment dates.** Reconstructed rosters use current membership plus recorded marks. Verify them against institutional registers before using historical rates. The application labels these sessions.
 3. On a new installation only, temporarily set ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME and INSTITUTION_NAME. Run npm run db:admin and remove those settings. The alternative first administrator setup uses EDUTEND_SETUP_HASH on an empty database. Remove it after setup. Existing installations retain their accounts.
-4. Deploy with the Other preset, npm run build and public output. Only the Vercel production build runs scripts/verify-db.js. The upgrade expects a dedicated v2 database and saves eight durable tables in owner-restricted tables prefixed edutend_before_v3_ before applying the additive migration. It excludes transient sessions and login counters. This in-database snapshot protects against migration mistakes and shares the original database’s failure domain. Restrict access and manage retention with the institutional database owner. A failed verification aborts the transaction. Subsequent production builds skip the snapshot and migration once revision 3 exists. Every production build tests authenticated workflows with temporary users inside a rolled-back savepoint. Preview builds use isolated PGlite tests without institutional data. Check the production release log before directing authenticated users to version 3. Verify GET /api reports ready. Test a lecturer session, student check-in, attendance correction, approval conflict and export on a protected preview. Roll back application code if needed and preserve new records. Restore a database backup only after reconciling subsequent writes.
+4. Deploy with the Other preset, npm run build and dist output. Only the Vercel production build runs scripts/verify-db.js. The upgrade expects a dedicated v2 database and saves eight durable tables in owner-restricted tables prefixed edutend_before_v3_ before applying the additive migration. It excludes transient sessions and login counters. This in-database snapshot protects against migration mistakes and shares the original database’s failure domain. Restrict access and manage retention with the institutional database owner. A failed verification aborts the transaction. Subsequent production builds skip the snapshot and migration once revision 3 exists. Every production build tests authenticated workflows with temporary users inside a rolled-back savepoint. Preview builds use isolated PGlite tests without institutional data. Check the production release log before directing authenticated users to version 3. Verify GET /api reports ready. Test a lecturer session, student check-in, attendance correction, approval conflict and export on a protected preview. Roll back application code if needed and preserve new records. Restore a database backup only after reconciling subsequent writes.
 5. For bulk creation use Directory and paste up to 25 tab-separated name, email and unique temporary password rows without a header. Each batch is transactional. Initial passwords must change on first login.
 
 ## Operating boundaries
@@ -89,7 +81,7 @@ For installations with a restricted runtime role, the production upgrade uses th
 
 ## Campus handover and operating limits
 
-Connections shows fictional examples to administrators. Live reads require all three deployment settings below. Leave them unset until approval. The browser can choose a provider by name but cannot choose an endpoint, credentials, tenant or course.
+Connections shows approval requirements to administrators. Live reads require all three deployment settings below. Leave them unset until approval. The browser can choose a provider by name but cannot choose an endpoint, credentials, tenant or course.
 
 - EDUTEND_CONNECT_APPROVAL must equal approved.
 - EDUTEND_CONNECT_ORG must match the administrator’s institution UUID.
@@ -106,7 +98,7 @@ Connections shows fictional examples to administrators. Live reads require all t
 | Examination eligibility | Campus endpoint supplies records with student_number, module_code, attended and required. Threshold comparison is advisory. |
 | DHET | Campus reporting endpoint supplies records with term, module_code, sessions and attended. Review only. No government submission or HEMIS certification. |
 
-ITS, reader, network and reporting feeds require the university to expose the specified JSON contracts. The fictional mapping download illustrates business fields only. Each configuration targets one approved source per provider. Validate role names, scope, term, permissions and pagination in an isolated tenant before rollout. Reads are bounded at ten pages and 500 returned entries. The audit stores provider and count. Administrators review enrolment addresses and confirm the destination module before importing. No automatic withdrawal, score change or official decision occurs.
+ITS, reader, network and reporting feeds require the university to expose the specified JSON contracts. Each configuration targets one approved source per provider. Validate role names, scope, term, permissions and pagination in an isolated tenant before rollout. Reads are bounded at ten pages and 500 returned entries. The audit stores provider and count. Administrators review enrolment addresses and confirm the destination module before importing. No automatic withdrawal, score change or official decision occurs.
 
 SAFIRE requires an institution-operated SAML-to-OIDC broker with a verified email claim and registered federation trust. The application consumes OIDC only. Do not send raw SAML assertions to the callback. Direct Microsoft and Google issuers must also supply verified email claims.
 

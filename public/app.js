@@ -33,6 +33,11 @@ document.querySelector("#reveal").onclick = (ev) => {
 const app = document.querySelector("#app"),
   notice = document.querySelector("#notice"),
   identity = document.querySelector("#identity");
+let expiryTimer,
+  metrics = [],
+  dirty = false,
+  activePage = {},
+  accessSeq = 0;
 let me,
   data,
   qrTimer,
@@ -62,13 +67,14 @@ const msg = (t) => {
   noticeTimer = setTimeout(() => (notice.textContent = ""), 6000);
 };
 async function api(action, body = {}) {
-  if (demo) return practice(action, body);
   const r = await fetch("/api", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action, ...body }),
   });
-  const j = await r.json();
+  const j = await r.json().catch(() => {
+    throw Error("Service unavailable");
+  });
   if (!r.ok) throw Error(j.error || "Request failed");
   return j;
 }
@@ -130,6 +136,7 @@ function stopCamera() {
   cancelAnimationFrame(scanFrame);
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
+  document.querySelector("#camera")?.replaceChildren();
 }
 function stopQr() {
   clearTimeout(qrTimer);
@@ -137,7 +144,31 @@ function stopQr() {
   activeSession = null;
 }
 async function load() {
-  me = await api("me");
+  const seq = ++accessSeq;
+  const account = await api("me");
+  if (seq !== accessSeq) return;
+  if (me && account.id !== me.id) {
+    location.reload();
+    return;
+  }
+  me = account;
+  clearTimeout(expiryTimer);
+  if (me.session_expiry) {
+    const left = Date.parse(me.session_expiry) - Date.now();
+    expiryTimer = setTimeout(
+      () => {
+        msg("Your session expires in five minutes. Save your work.");
+        expiryTimer = setTimeout(
+          () => {
+            dirty = false;
+            location.replace("/portal.html");
+          },
+          Math.max(0, Date.parse(me.session_expiry) - Date.now()),
+        );
+      },
+      Math.max(0, left - 300000),
+    );
+  }
   document.querySelector("#health")?.remove();
   identity.innerHTML =
     "<span>" +
@@ -163,14 +194,36 @@ async function load() {
     );
     return;
   }
-  data = await api("dashboard", filters);
+  const loading = setTimeout(() => {
+    app.setAttribute("aria-busy", "true");
+    if (!data) app.classList.add("loading");
+  }, 180);
+  let snapshot;
+  try {
+    snapshot = await api("dashboard", filters);
+  } finally {
+    clearTimeout(loading);
+    app.classList.remove("loading");
+    app.removeAttribute("aria-busy");
+  }
+  if (seq !== accessSeq) return;
+  data = snapshot;
+  if (!filters.term && !tabRestored) {
+    tabRestored = true;
+    const saved = localStorage.getItem("edtTerm:" + me.id);
+    if (saved && data.terms.some((t) => t.term === saved)) {
+      filters.term = saved;
+      data = await api("dashboard", filters);
+    }
+  }
   render();
 }
-let tab = "Overview",
+let tabRestored = false,
+  tab = "Overview",
   filters = {},
   reportType = "Module",
   hallTick;
-const demo = new URLSearchParams(location.search).get("demo");
+
 const percent = (h, t) => (t ? Math.round((h * 100) / t) + "%" : "—");
 const hidden = (n, v) =>
   '<input type="hidden" name="' + n + '" value="' + e(v) + '">';
@@ -206,6 +259,14 @@ const choices = (arr, value) =>
     )
     .join("");
 function render() {
+  Five.clear();
+  dirty = false;
+  document.body.classList.add("signed");
+  document.body.classList.toggle("fold", localStorage.edtFold === "1");
+  document.body.dataset.page = tab;
+  document.querySelector("#tray")?.remove();
+  identity.innerHTML = '<div id="tray"></div>';
+  metrics = [];
   stopCamera();
   stopQr();
   app.className = "dashboard";
@@ -217,8 +278,8 @@ function render() {
     "Overview",
     "Attendance",
     "Timetable",
-    "Requests",
     "Inbox",
+    "Requests",
     "Student services",
     ...(admin ||
     data.duties.some((d) =>
@@ -243,34 +304,46 @@ function render() {
     opt(modules, (m) => m.code + " · " + m.term),
   );
   let html =
-    '<aside><p class="eyebrow">' +
+    '<aside><div class="asideTitle"><span>' +
     e(me.role === "admin" ? "Administrator" : me.role) +
-    '</p><nav aria-label="Workspace">' +
+    '</span><button type="button" class="iconButton" id="fold" aria-label="Workspace" aria-expanded="' +
+    !document.body.classList.contains("fold") +
+    '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg></button></div><nav aria-label="Workspace">' +
     tabs
       .map(
         (t) =>
-          '<button data-click="tab" data-id="' +
+          (["Requests", "Reports", "University", "Privacy"].includes(t)
+            ? "<small>" +
+              {
+                Requests: "Student services",
+                Reports: "Reports",
+                University: "Administration",
+                Privacy: "Account",
+              }[t] +
+              "</small>"
+            : "") +
+          '<button aria-label="' +
+          e(t) +
+          '" title="' +
+          e(t) +
+          '" data-click="tab" data-id="' +
           t +
           '" aria-current="' +
           (tab === t ? "page" : "false") +
           '">' +
           navIcon(t) +
+          "<span>" +
           t +
+          "</span>" +
           "</button>",
       )
       .join("") +
     '</nav></aside><article><div class="toolbar"><div class="jump"><input id="jump" type="search" placeholder="Search modules and pages · Ctrl K" aria-label="Search modules and pages"><div id="results"></div></div><span id="network" role="status"></span>' +
-    button(
-      "tab",
-      "Inbox",
-      "Inbox · " + data.inbox.filter((n) => !n.seen).length,
-    ) +
-    "</div>" +
-    (demo
-      ? '<p class="demo">Sample campus · Fictional records' +
-        (staff ? "" : " · Use DEMO to check in") +
-        '<a href="/">Exit demo</a></p>'
-      : "") +
+    '<small class="crumb">' +
+    e(me.institution) +
+    " / " +
+    e(tab) +
+    "</small></div>" +
     '<div class="topline"><div><p class="eyebrow">' +
     e(me.institution) +
     '</p><h1 tabindex="-1">' +
@@ -286,13 +359,11 @@ function render() {
   if (tab === "Overview") {
     if (data.activity.legacy)
       html +=
-        '<p class="wide demo">' +
+        '<p class="wide legacyAlert">' +
         data.activity.legacy +
         " historical rosters reconstructed from enrolment data. Check records before using percentages.</p>";
-    const upcoming = data.schedule.find(
-      (s) => new Date(s.starts_at) > new Date(),
-    );
-    const metrics = [
+
+    metrics = [
       [
         "Attendance",
         percent(tot.hits, tot.total),
@@ -314,69 +385,7 @@ function render() {
       ],
     ];
     html +=
-      '<div class="metrics wide">' +
-      metrics
-        .map(
-          ([label, value, hint, to]) =>
-            '<button class="metric" data-click="tab" data-id="' +
-            to +
-            '">' +
-            label +
-            "<strong>" +
-            e(value) +
-            "</strong><small>" +
-            e(hint) +
-            "</small></button>",
-        )
-        .join("") +
-      "</div>";
-    html +=
-      '<section class="panel next"><h2>' +
-      (staff ? "Next scheduled class" : "Your next class") +
-      "</h2>" +
-      (upcoming
-        ? '<p class="course">' +
-          e(upcoming.code) +
-          " · " +
-          e(upcoming.label) +
-          "</p><p>" +
-          e(date(upcoming.starts_at)) +
-          " · " +
-          e(upcoming.room) +
-          "</p>"
-        : "<p>No upcoming classes scheduled for this term.</p>") +
-      '<div class="actions">' +
-      button("tab", "Attendance", staff ? "Open attendance" : "Check in") +
-      button("tab", "Timetable", "Timetable") +
-      "</div></section>";
-    html += panel(
-      "Monthly attendance",
-      data.trends
-        .slice(-6)
-        .map(
-          (t) =>
-            '<div class="bar">' +
-            e(
-              new Date(t.month + "-01T12:00:00Z").toLocaleDateString(
-                window.edtLocale(),
-                {
-                  month: "short",
-                  year: "numeric",
-                },
-              ),
-            ) +
-            '<progress max="' +
-            (t.total || 1) +
-            '" value="' +
-            t.hits +
-            '" aria-label="' +
-            e(t.month) +
-            '"></progress>' +
-            percent(t.hits, t.total) +
-            "</div>",
-        )
-        .join("") || blank,
-    );
+      '<div id="overview" class="wide"></div><section class="panel" id="chart"></section>';
     if (admin && data.workload.length)
       html += panel(
         "Lecturer workload",
@@ -876,21 +885,21 @@ function render() {
         ),
       );
     html += panel("Appearance", button("theme", "", "Switch light / dark"));
-    if (!demo)
-      html += panel(
-        "Account settings",
-        form(
-          "password",
-          field("Current password", "current", "password") +
-            field(
-              "New password",
-              "password",
-              "password",
-              'minlength="12" maxlength="128"',
-            ),
-          "Change password",
-        ),
-      );
+
+    html += panel(
+      "Account settings",
+      form(
+        "password",
+        field("Current password", "current", "password") +
+          field(
+            "New password",
+            "password",
+            "password",
+            'minlength="12" maxlength="128"',
+          ),
+        "Change password",
+      ),
+    );
   }
   app.innerHTML =
     html +
@@ -900,6 +909,50 @@ function render() {
   campusReady();
   setupExtras();
   connection();
+  document.querySelector("#fold").onclick = (ev) => {
+    const folded = document.body.classList.toggle("fold");
+    localStorage.edtFold = folded ? "1" : "0";
+    ev.currentTarget.setAttribute("aria-expanded", String(!folded));
+  };
+  const grid = app.querySelector(".grid");
+  const cards = Array.from(
+    grid.querySelectorAll(":scope > .panel:not(#detail)"),
+  );
+  if (tab === "Overview") {
+    const next = cards.at(-1);
+    if (next) grid.querySelector("#chart").after(next);
+    if (cards.length > 2)
+      for (const card of cards.slice(1, -1)) card.classList.add("wide");
+  }
+  if (
+    ["University", "Directory", "Settings", "Privacy"].includes(tab) &&
+    cards.length > 1
+  ) {
+    const rail = document.createElement("div");
+    rail.className = "sectionRail wide";
+    grid.prepend(rail);
+    const choose = (i) => {
+      activePage[tab] = i;
+      cards.forEach((el, j) => {
+        el.hidden = i !== j;
+        rail.children[j].setAttribute("aria-pressed", String(i === j));
+      });
+    };
+    cards.forEach((card, i) => {
+      card.classList.add("wide", "focused");
+      const item = document.createElement("button");
+      item.textContent = card.querySelector("h2").textContent;
+      item.onclick = () => {
+        if (!dirty || confirm("Discard unsaved changes?")) {
+          dirty = false;
+          choose(i);
+        }
+      };
+      rail.append(item);
+    });
+    choose(activePage[tab] || 0);
+  }
+  Five.mount({ me, data, tab, metrics, tabs, date });
   if (!staff)
     app.insertAdjacentHTML(
       "beforeend",
@@ -920,6 +973,16 @@ function render() {
           .join("") +
         "</div>",
     );
+  app.querySelectorAll("form[data-action]").forEach((f) => {
+    f.addEventListener(
+      "invalid",
+      (ev) => ev.target.setAttribute("aria-invalid", "true"),
+      true,
+    );
+    f.addEventListener("input", (ev) =>
+      ev.target.removeAttribute("aria-invalid"),
+    );
+  });
   const nav = app.querySelector("nav");
   const current = nav.querySelector('[aria-current="page"]');
   nav.scrollLeft =
@@ -941,6 +1004,12 @@ async function showQR(id) {
       button("session.close", id, "Close session"),
   );
   d.classList.add("hall");
+  const label = document.createElement("p");
+  label.className = "eyebrow";
+  label.textContent = me.institution;
+  d.prepend(label);
+  d.querySelector(".closeDetail").hidden = true;
+  d.scrollIntoView({ block: "start" });
   let until;
   const update = async () => {
     try {
@@ -979,7 +1048,22 @@ function detail(html) {
   d.onchange = null;
   d.classList.remove("hall");
   d.hidden = false;
-  d.innerHTML = html;
+  d.innerHTML =
+    '<button class="secondary closeDetail" type="button">' +
+    e(window.edtText("Close")) +
+    "</button>" +
+    html;
+  d.querySelector(".closeDetail").onclick = () => {
+    if (!dirty || confirm("Discard unsaved changes?")) {
+      dirty = false;
+      stopQr();
+      if (document.fullscreenElement) document.exitFullscreen();
+      d.hidden = true;
+      d.replaceChildren();
+    }
+  };
+  d.tabIndex = -1;
+  d.focus({ preventScroll: true });
   d.scrollIntoView({
     behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "instant"
@@ -1041,14 +1125,27 @@ async function camera() {
   const area = document.querySelector("#camera");
   if (!navigator.mediaDevices?.getUserMedia || !window.jsQR)
     throw Error("Camera scanning unavailable; paste the current code instead");
-  area.innerHTML = "<video autoplay muted playsinline></video>";
+  area.innerHTML =
+    '<div class="finder"><video autoplay muted playsinline></video><button type="button" class="secondary">Close</button></div>';
+  area.querySelector("button").onclick = stopCamera;
   const video = area.querySelector("video");
-  stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: "environment" } },
-    audio: false,
-  });
-  video.srcObject = stream;
-  await video.play();
+  let feed;
+  try {
+    feed = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } },
+      audio: false,
+    });
+    if (!video.isConnected) {
+      feed.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    stream = feed;
+    video.srcObject = stream;
+    await video.play();
+  } catch {
+    stopCamera();
+    throw Error("Camera scanning unavailable; paste the current code instead");
+  }
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d", { willReadFrequently: true });
   let previous = 0;
@@ -1112,6 +1209,7 @@ document.addEventListener("submit", async (ev) => {
           : "";
     }
     if (action === "search") {
+      dirty = false;
       filters.search = b.search;
       filters.users = 0;
       return await load();
@@ -1160,6 +1258,7 @@ document.addEventListener("submit", async (ev) => {
     )
       return;
     const r = await api(action, b);
+    dirty = false;
     if (action === "checkin") {
       msg("Attendance recorded: " + r.status);
       return await receiveMark(r);
@@ -1195,6 +1294,14 @@ document.addEventListener("submit", async (ev) => {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("[data-click]");
   if (!b) return;
+  if (
+    dirty &&
+    ["tab", "logout", "refresh", "next", "prev", "leave"].includes(
+      b.dataset.click,
+    ) &&
+    !confirm("Discard unsaved changes?")
+  )
+    return;
   const action = b.dataset.click,
     id = b.dataset.id;
   b.disabled = true;
@@ -1271,11 +1378,10 @@ document.addEventListener("click", async (ev) => {
         msg("Retention rule applied");
       }
     } else if (action === "printInsights") {
-      if (!demo) await api("export", { report: "Insights", format: "pdf" });
+      await api("export", { report: "Insights", format: "pdf" });
       window.print();
     } else if (action === "ical") {
-      if (!demo)
-        await api("export", { report: "Timetable", format: "calendar" });
+      await api("export", { report: "Timetable", format: "calendar" });
       calendar();
     } else if (action === "tab") {
       tab = id;
@@ -1286,10 +1392,6 @@ document.addEventListener("click", async (ev) => {
       filters[id] = (filters[id] || 0) + (action === "next" ? 1 : -1);
       await load();
     } else if (action === "offline") {
-      if (demo) {
-        msg("Offline saving requires a signed-in student.");
-        return;
-      }
       localStorage.setItem(
         "edtSchedule",
         JSON.stringify(
@@ -1352,17 +1454,13 @@ document.addEventListener("click", async (ev) => {
       if (document.fullscreenElement) await document.exitFullscreen();
       render();
     } else if (action === "export") {
-      if (!demo) await api("export", { report: reportType, format: id });
+      await api("export", { report: reportType, format: id });
       await exportReport(id);
     } else if (action === "logout") {
       pendingSync = null;
       sessionStorage.removeItem("edtWatch:" + me.id);
       sessionStorage.removeItem("edtClaim:" + me.id);
       sessionStorage.removeItem("edtDraft:" + me.id);
-      if (demo) {
-        location.href = "/";
-        return;
-      }
       localStorage.removeItem("edtSchedule");
       await api("logout");
       location.reload();
@@ -1397,7 +1495,7 @@ document.addEventListener("click", async (ev) => {
       await load();
       msg("Decision saved");
     } else if (action === "csv") {
-      if (!demo) await api("export", { report: "Roster", format: "roster" });
+      await api("export", { report: "Roster", format: "roster" });
       const { roster: r } = await api("roster", { session: id });
       const blob = new Blob(
         [
@@ -1427,52 +1525,56 @@ window.addEventListener("pagehide", () => {
   stopCamera();
   stopQr();
 });
-if (!demo)
-  fetch("/api")
-    .then(async (r) => {
-      const h = document.querySelector("#health");
-      if (h) h.classList.toggle("online", r.ok);
-      if (h)
-        h.textContent = r.ok
-          ? "Attendance service online"
-          : "Service setup pending — contact administrator";
-      if (!r.ok) return;
-      const info = await r.json();
-      if (info.sso) document.querySelector("#ssoGate")?.remove();
-      if (info.sso)
-        document
-          .querySelector("#login")
-          ?.insertAdjacentHTML(
-            "beforebegin",
-            '<a class="sso" href="/api?sso=start">University single sign-on</a>',
-          );
-      const login = document.querySelector(".login");
-      if (info.setupAvailable && login) {
-        login.insertAdjacentHTML(
-          "beforeend",
-          '<details><summary>First administrator setup</summary><p class="muted">Use your one-time setup code to register the first institution and administrator. No public registration is available.</p>' +
-            form(
-              "setup",
-              field("Setup code", "setup_code", "password") +
-                field("Institution name", "institution") +
-                field("Administrator name", "name") +
-                field("Email", "email", "email") +
-                field(
-                  "Choose password (12+ characters)",
-                  "password",
-                  "password",
-                  'minlength="12" maxlength="128" autocomplete="new-password"',
-                ),
-              "Activate institution",
-            ) +
-            "</details>",
+
+fetch("/api")
+  .then(async (r) => {
+    const h = document.querySelector("#health");
+    if (h) h.classList.toggle("online", r.ok);
+    if (h)
+      h.textContent = r.ok
+        ? "Attendance service online"
+        : "Service setup pending — contact administrator";
+    if (!r.ok) return;
+    const info = await r.json();
+
+    if (info.sso)
+      document
+        .querySelector("#login")
+        ?.insertAdjacentHTML(
+          "beforebegin",
+          '<a class="sso" href="/api?sso=start">University single sign-on</a>',
         );
-      }
-    })
-    .catch(() => {
-      const h = document.querySelector("#health");
-      if (h) h.textContent = "Service unavailable";
-    });
+    const login = document.querySelector(".login");
+    if (
+      info.setupAvailable &&
+      login &&
+      location.pathname.endsWith("setup.html")
+    ) {
+      login.insertAdjacentHTML(
+        "beforeend",
+        '<details><summary>First administrator setup</summary><p class="muted">Use your one-time setup code to register the first institution and administrator. No public registration is available.</p>' +
+          form(
+            "setup",
+            field("Setup code", "setup_code", "password") +
+              field("Institution name", "institution") +
+              field("Administrator name", "name") +
+              field("Email", "email", "email") +
+              field(
+                "Choose password (12+ characters)",
+                "password",
+                "password",
+                'minlength="12" maxlength="128" autocomplete="new-password"',
+              ),
+            "Activate institution",
+          ) +
+          "</details>",
+      );
+    }
+  })
+  .catch(() => {
+    const h = document.querySelector("#health");
+    if (h) h.textContent = "Service unavailable";
+  });
 if (location.search.includes("signin=failed"))
   msg(
     "University sign-in could not be completed. Check your account with your administrator.",
@@ -1483,7 +1585,12 @@ load().catch((err) => {
 document.addEventListener("change", async (ev) => {
   try {
     if (ev.target.id === "term") {
+      if (dirty && !confirm("Discard unsaved changes?")) {
+        ev.target.value = filters.term || "";
+        return;
+      }
       filters = { term: ev.target.value };
+      localStorage.setItem("edtTerm:" + me.id, ev.target.value);
       await load();
     }
     if (ev.target.id === "reportType") {
@@ -1518,3 +1625,20 @@ async function vendor(name) {
     document.head.append(script);
   });
 }
+
+app.addEventListener("input", (ev) => {
+  if (ev.target.closest("form[data-action]:not([data-action=search])"))
+    dirty = true;
+});
+window.addEventListener("beforeunload", (ev) => {
+  if (dirty) {
+    ev.preventDefault();
+    ev.returnValue = true;
+  }
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && stream) stopCamera();
+  if (ev.key === "Escape" && activeSession && !document.fullscreenElement)
+    render();
+});
+if (location.hash === "#saved") document.querySelector("#saved")?.click();

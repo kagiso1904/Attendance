@@ -23,6 +23,13 @@ for (const d of ["api", "lib", "scripts", "public"])
         stdio: "inherit",
       });
   }
+require("./illustration");
+for (const task of [
+  "node_modules/typescript/bin/tsc",
+  "scripts/bundle.mjs",
+  "scripts/publish.js",
+])
+  cp.execFileSync(process.execPath, [task], { stdio: "inherit" });
 cp.execFileSync(process.execPath, ["--test"], { stdio: "inherit" });
 console.log("EdUTEND build verified");
 // Preview builds never use institutional credentials.

@@ -164,7 +164,7 @@ footer,
 .actions,
 .bar,
 .heat,
-.demo,
+.legacyAlert,
 nav button {
   display: flex;
   align-items: center;
@@ -175,7 +175,7 @@ footer,
 .topline,
 .bar,
 .heat,
-.demo {
+.legacyAlert {
   justify-content: space-between;
 }
 header {
@@ -351,30 +351,10 @@ summary {
   min-height: 35px;
 }
 details p,
-.preview p,
 .muted,
 .empty {
   font-size: 14px;
   color: var(--muted);
-}
-.preview {
-  border-top: 1px solid var(--edge);
-  margin-top: 23px;
-  padding: 22px 0 14px;
-}
-.preview h2 {
-  font: 550 21px var(--serif);
-  margin-bottom: 3px;
-}
-.preview p {
-  margin: 0 0 12px;
-}
-.preview a {
-  font-size: 14px;
-  font-weight: 600;
-}
-.preview .actions {
-  gap: 22px;
 }
 .login details:last-child {
   border-top: 1px solid var(--edge);
@@ -435,7 +415,7 @@ article,
 .dashboard label {
   min-width: 0;
 }
-.demo {
+.legacyAlert {
   margin: 0 0 24px;
   background: #f9efd6;
   color: #624617;
@@ -443,7 +423,7 @@ article,
   padding: 10px 16px;
   font-size: 13px;
 }
-.demo a {
+.legacyAlert a {
   color: inherit;
   font-weight: 600;
   white-space: nowrap;
@@ -718,7 +698,7 @@ code {
   .topline h1 {
     font-size: 36px;
   }
-  .demo {
+  .legacyAlert {
     margin-bottom: 16px;
   }
   main:has(.hero) {
@@ -841,7 +821,7 @@ code {
   header,
   aside,
   .actions,
-  .demo,
+  .legacyAlert,
   footer,
   button,
   #notice {
@@ -1167,9 +1147,51 @@ article {
     font-size: 20px;
   }
 }
-#locale{margin:0 0 0 auto;width:auto;max-width:8rem;background:transparent;color:white;border-color:#94afa9;font-size:14px}
-#locale option{background:white;color:#163838}
-.mapping{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.83rem;background:#f3f6f5;color:#123531;padding:1rem}
-#pendingSync{margin-bottom:1rem}
-#ssoGate,button:disabled{cursor:not-allowed}
-@media(max-width:520px){header{gap:5px;padding:0 2vw}#locale{max-width:26vw;padding:6px;font-size:13px}#identity button{padding:5px}.brand{font-size:20px}.brand img{width:25px}}
+#locale {
+  margin: 0 0 0 auto;
+  width: auto;
+  max-width: 8rem;
+  background: transparent;
+  color: white;
+  border-color: #94afa9;
+  font-size: 14px;
+}
+#locale option {
+  background: white;
+  color: #163838;
+}
+.mapping {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.83rem;
+  background: #f3f6f5;
+  color: #123531;
+  padding: 1rem;
+}
+#pendingSync {
+  margin-bottom: 1rem;
+}
+#ssoGate,
+button:disabled {
+  cursor: not-allowed;
+}
+@media (max-width: 520px) {
+  header {
+    gap: 5px;
+    padding: 0 2vw;
+  }
+  #locale {
+    max-width: 26vw;
+    padding: 6px;
+    font-size: 13px;
+  }
+  #identity button {
+    padding: 5px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .brand img {
+    width: 25px;
+  }
+}

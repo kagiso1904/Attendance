@@ -1,109 +1,41 @@
-// Local data contracts only. No provider credentials or network transport.
 const campusContracts = [
-  [
-    "Moodle",
-    "Course enrolments",
-    "Course ID and enrolment consent",
-    { idnumber: "S001", course: "BIO101" },
-  ],
-  [
-    "Blackboard",
-    "Class membership",
-    "Learn deployment and course permissions",
-    { userId: "S001", courseId: "BIO101" },
-  ],
-  [
-    "Sakai",
-    "Site membership",
-    "Site roster permission",
-    { userEid: "S001", siteId: "BIO101" },
-  ],
-  [
-    "ITS",
-    "Registration",
-    "Registrar-approved extract and term mapping",
-    { student_number: "S001", module_code: "BIO101", year: 2026 },
-  ],
+  ["Moodle", "Course enrolments", "Course ID and enrolment consent"],
+  ["Blackboard", "Class membership", "Learn deployment and course permissions"],
+  ["Sakai", "Site membership", "Site roster permission"],
+  ["ITS", "Registration", "Registrar-approved extract and term mapping"],
   [
     "Microsoft Teams",
     "Meeting attendance review",
     "Tenant consent and meeting match",
-    { identity: "S001", meetingId: "M01", totalAttendanceInSeconds: 1200 },
   ],
   [
     "SAFIRE / SAML",
     "Federated identity",
     "Registered service provider and signed metadata",
-    { subject: "fixture", entityID: "example.invalid" },
   ],
   [
     "Microsoft Entra / Google",
     "OpenID Connect",
     "Approved issuer, verified accounts and campus MFA policy",
-    { sub: "fixture", email: "demo@example.invalid" },
   ],
   [
     "Campus Wi-Fi",
     "Venue verification",
     "Approved network identifiers and privacy review",
-    { venue: "Hall A", network: "demo" },
   ],
-  [
-    "NFC",
-    "Card reader",
-    "Reader attestation and alternative check-in method",
-    { reader: "R01", cardAlias: "fixture" },
-  ],
+  ["NFC", "Card reader", "Reader attestation and alternative check-in method"],
   [
     "Examination eligibility",
     "Provisional review",
     "Senate rules and appeals sign-off",
-    { module: "BIO101", attended: 8, required: 10 },
   ],
-  [
-    "DHET",
-    "Aggregate reporting",
-    "Approved format and institutional sign-off",
-    { term: "2026", sessions: 10, attended: 8 },
-  ],
+  ["DHET", "Aggregate reporting", "Approved format and institutional sign-off"],
 ];
-function mapCampus(name, row) {
-  const spec = campusContracts.find((c) => c[0] === name);
-  if (!spec) throw Error("Unknown provider");
-  const fields = Object.keys(spec[3]);
-  const values = fields.map((k) => {
-    const v = row[k];
-    if (
-      typeof spec[3][k] === "number"
-        ? !Number.isSafeInteger(v) || v < 0
-        : typeof v !== "string" || !v.trim()
-    )
-      throw Error("Invalid " + k);
-    return typeof v === "string" ? v.trim() : v;
-  });
-  if (["Moodle", "Blackboard", "Sakai", "ITS"].includes(name))
-    return {
-      studentRef: values[0],
-      moduleRef: values[1],
-      ...(values.length === 3 ? { year: values[2] } : {}),
-    };
-  return {
-    reviewOnly: true,
-    ...Object.fromEntries(fields.map((k, i) => [k, values[i]])),
-  };
-}
-if (typeof module !== "undefined")
-  module.exports = { campusContracts, mapCampus };
 let pendingSync = null;
 function extras(admin) {
   let html = "";
   if (admin && tab === "Connections") {
-    html += panel(
-      "University connections",
-      '<p>Preview the handover requirements below. Examples use fictional records. Live transfers, identity checks and official decisions are disabled.</p><button id="contracts">Download sample mappings</button>',
-      true,
-    );
-    for (const [name, kind, gate, row] of campusContracts)
+    for (const [name, kind, gate] of campusContracts)
       html += panel(
         name,
         tag(data.connections?.includes(name) ? "Approved" : "Disabled") +
@@ -111,21 +43,13 @@ function extras(admin) {
           e(kind) +
           "</h3><p>" +
           e(gate) +
-          '</p><details><summary>Preview sample mapping</summary><pre class="mapping">' +
-          e(
-            JSON.stringify(
-              { source: row, preview: mapCampus(name, row) },
-              null,
-              2,
-            ),
-          ) +
-          "</pre></details>" +
+          "</p>" +
           (data.connections?.includes(name)
             ? '<button data-provider="' + e(name) + '">Review records</button>'
             : "<button disabled>Activate</button>"),
       );
   }
-  if (tab === "Inbox" && !demo)
+  if (tab === "Inbox")
     html += panel(
       "Inbox alerts",
       '<p>Check once a minute while this tab is visible. Low data mode pauses checks. Messages stay inside your inbox.</p><button id="alerts">' +
@@ -176,33 +100,6 @@ function setupExtras() {
       }
     };
 
-  const download = document.querySelector("#contracts");
-  if (download)
-    download.onclick = () => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(
-        new Blob(
-          [
-            JSON.stringify(
-              campusContracts.map(([provider, scope, approval, sample]) => ({
-                provider,
-                scope,
-                approval,
-                enabled: false,
-                sample,
-                preview: mapCampus(provider, sample),
-              })),
-              null,
-              2,
-            ),
-          ],
-          { type: "application/json" },
-        ),
-      );
-      a.download = "EdUTEND-sample-mappings.json";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    };
   const alerts = document.querySelector("#alerts");
   if (alerts)
     alerts.onclick = () => {
@@ -220,6 +117,27 @@ async function receiveMark(r) {
   }
   data.inbox.unshift({ ...r, priority: "Normal", seen: false });
   render();
+  const receipt = document.createElement("section");
+  receipt.className = "receipt wide";
+  receipt.setAttribute("role", "status");
+  receipt.innerHTML =
+    "<strong>" +
+    e(window.edtText("Attendance recorded")) +
+    " · " +
+    e(window.edtText(r.status)) +
+    "</strong><span>" +
+    e(s?.code || "") +
+    " · " +
+    e(s?.label || "") +
+    " · " +
+    e(date(r.recorded_at)) +
+    "</span><small>" +
+    e(window.edtText("Refresh for updated totals")) +
+    "</small>";
+  app.querySelector(".grid")?.prepend(receipt);
+  receipt.scrollIntoView({ block: "nearest" });
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    navigator.vibrate?.(50);
   msg("Attendance recorded: " + r.status + " · Refresh for updated totals");
 }
 function queueSync(action, b) {
@@ -308,7 +226,6 @@ if (typeof window !== "undefined") {
     if (
       !me ||
       !data ||
-      demo ||
       document.hidden ||
       !navigator.onLine ||
       lowData() ||
