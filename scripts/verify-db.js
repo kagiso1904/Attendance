@@ -232,11 +232,11 @@ function migrationURL(runtime, direct) {
   if (
     !url.hostname.endsWith(".neon.tech") ||
     normal(url.hostname) !== normal(admin.hostname) ||
-    url.port !== admin.port ||
+    (url.port || "5432") !== (admin.port || "5432") ||
     !url.pathname.slice(1)
   )
     throw Object.assign(Error("Neon endpoint mismatch"), {
-      phase: "target-check",
+      phase: normal(url.hostname)!==normal(admin.hostname)?"different-endpoints":"invalid-target",
     });
   admin.pathname = url.pathname;
   return admin.href;
@@ -257,7 +257,7 @@ async function main() {
       else {
         const connectionString = migrationURL(
           process.env.EDUTEND_DATABASE_URL || process.env.DATABASE_URL,
-          process.env.DATABASE_URL_UNPOOLED,
+          process.env.EDUTEND_MIGRATION_URL || process.env.DATABASE_URL_UNPOOLED,
         );
         owner = new (require("pg").Client)({
           connectionString,

@@ -40,7 +40,7 @@ test("production upgrade, rollback on failure, authenticated workflows and safe 
 });
 test("owner connection must use the configured EdUTEND Neon endpoint and database", () => {
   const { migrationURL } = require("../scripts/verify-db");
-  const app = "postgres://ep-unit-pooler.region.neon.tech/attendance";
+  const app = "postgres://ep-unit-pooler.region.neon.tech:5432/attendance";
   const direct = "postgres://ep-unit.region.neon.tech/default";
   assert.equal(new URL(migrationURL(app, direct)).pathname, "/attendance");
   assert.throws(() =>
