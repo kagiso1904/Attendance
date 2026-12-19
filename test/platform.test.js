@@ -135,6 +135,100 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
   });
   assert.equal((await student("dashboard")).notes.length, 0);
   assert.equal((await lec("dashboard")).notes.length, 1);
+  await admin("identity", { title: "Campus portal" });
+  assert.equal(
+    (await student("dashboard")).brand.portal_title,
+    "Campus portal",
+  );
+  await student("identity", { title: "Wrong" }, 403);
+  const advisor = await client("lecturer"),
+    tutor = await client("lecturer");
+  await admin("structure", {
+    module,
+    campus: "East",
+    faculty: "Science",
+    programme: "BSc",
+    cohort: "A",
+  });
+  await admin("brand", { palette: "Atlantic", contact: "Help desk", days: 60 });
+  await lec("rule", { module, kind: "Lecture", target: 90, grace: 5 }, 403);
+  await admin("rule", { module, kind: "Practical", target: 100, grace: 10 });
+  await admin("duty", { module, staff: advisor.id, duty: "Advisor" });
+  await admin("duty", { module, staff: tutor.id, duty: "Tutor" });
+  const lab = (
+    await tutor("session.create", {
+      module,
+      kind: "Practical",
+      minutes: 30,
+      label: "Practical",
+    })
+  ).id;
+  await advisor("qr", { session: lab }, 404);
+  await tutor("roster", { session: lab }, 404);
+  await tutor("qr", { session: lab });
+  await tutor("session.close", { session: lab });
+  await admin("rule", { module, kind: "Practical", target: 90, grace: 10 });
+  const result = await other("dashboard");
+  assert.equal(result.brand.palette, "Atlantic");
+  assert.equal(
+    result.report.find((x) => x.kind === "Practical").policy_target,
+    100,
+  );
+  await lec("register", {
+    session: lab,
+    ids: [other.id],
+    reason: "Network down",
+  });
+  await lec(
+    "register",
+    { session: lab, ids: [other.id], reason: "Duplicate" },
+    409,
+  );
+  await other("request", {
+    category: "Attendance dispute",
+    session: lab,
+    detail: "Check register",
+  });
+  assert.equal((await lec("dashboard")).cases.length, 1);
+  await other("request", { category: "Transport", module, detail: "Bus" });
+  const ticket = (await admin("dashboard")).cases.find(
+    (x) => x.category === "Transport",
+  ).id;
+  assert.equal((await advisor("dashboard")).cases.length, 0);
+  await admin("resolve", {
+    ticket,
+    owner: advisor.id,
+    stage: "Reviewing",
+    reply: "Assigned",
+  });
+  assert.equal((await advisor("dashboard")).cases.length, 1);
+  await tutor("resolve", { ticket, stage: "Closed", reply: "X" }, 404);
+  await advisor("resolve", {
+    ticket,
+    stage: "Support plan",
+    reply: "Meeting scheduled",
+    due: "2030-02-01",
+  });
+  await admin("duty", { module, staff: advisor.id, duty: "Remove" });
+  assert.equal((await advisor("dashboard")).cases.length, 0);
+  await lec("announce", { module, body: "New room", priority: "Important" });
+  const entry = (await other("dashboard")).inbox.find(
+    (n) => n.priority === "Important",
+  );
+  assert.ok(entry);
+  await other("read", { notice: entry.id });
+  assert.ok(
+    (await other("dashboard")).inbox.find((x) => x.id === entry.id).seen,
+  );
+  assert.ok(
+    !(await student("dashboard")).inbox.some((n) => n.priority === "Important"),
+  );
+  await lec("session.cancel", { session: lab, reason: "Postponed" });
+  assert.ok(
+    !(await other("dashboard")).report.some((x) => x.kind === "Practical"),
+  );
+  await admin("purge");
+  await admin("export", { report: "Module", format: "xlsx" });
 });
 test("v2 records survive migration, legacy rosters stay fixed on rerun", async (t) => {
   const { PGlite } = require("@electric-sql/pglite");
@@ -164,4 +258,13 @@ test("v2 records survive migration, legacy rosters stay fixed on rerun", async (
     ).rows,
     [{ status: "late", reconstructed: true }],
   );
+});
+test("institutional SSO stays disabled until configured", async () => {
+  const { enabled } = require("../lib/sso");
+  if (!process.env.OIDC_ISSUER) assert.equal(enabled, false);
+});
+test("recovery respects individual thresholds and excused-only histories", () => {
+  assert.equal(recovery(8, 10, 90), 10);
+  assert.equal(recovery(0, 0, 90), 0);
+  assert.equal(recovery(5, 5, 100), 0);
 });

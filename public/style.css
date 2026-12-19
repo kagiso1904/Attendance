@@ -915,3 +915,255 @@ nav {
     transition: none !important;
   }
 }
+body[data-palette="Atlantic"] {
+  --green: #112d51;
+  --gold: #f2d394;
+  --accent: #245b92;
+}
+body[data-palette="Merlot"] {
+  --green: #501d35;
+  --gold: #ffd8a0;
+  --accent: #813153;
+}
+body.dark[data-palette] {
+  --accent: #a1e7d4;
+}
+.toolbar,
+.line,
+.letter > div,
+.agenda {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.toolbar {
+  margin: 0 0 20px;
+  flex-wrap: wrap;
+}
+.toolbar .jump {
+  position: relative;
+  flex: 1;
+  min-width: 160px;
+  max-width: 550px;
+}
+#jump {
+  margin: 0;
+  background: var(--paper);
+  font-size: 14px;
+  border-color: var(--edge);
+}
+#results:not(:empty) {
+  position: absolute;
+  top: 100%;
+  z-index: 2;
+  box-shadow: 0 10px 30px #06242720;
+  background: var(--paper);
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+}
+#results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+#network:empty {
+  display: none;
+}
+.agenda {
+  flex-wrap: wrap;
+  background: var(--green);
+  padding: 24px;
+  border-radius: 12px;
+  color: white;
+  order: -1;
+}
+.agenda h2 {
+  font: 500 26px var(--serif);
+  margin: 0;
+}
+.agenda .eyebrow {
+  color: var(--gold);
+}
+.agenda button.secondary {
+  background: transparent;
+  color: white;
+  border-color: #ffffff66;
+}
+.agenda button:last-child {
+  background: var(--gold);
+  color: #102e2c;
+}
+.line,
+.letter,
+.case {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.line span {
+  color: var(--muted);
+  text-align: right;
+}
+.line strong {
+  font-weight: 560;
+}
+.line:last-child,
+.case:last-child,
+.letter:last-child {
+  border: none;
+}
+.tag {
+  color: var(--accent);
+  background: var(--soft);
+  font-size: 12px;
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-weight: 640;
+}
+.statline progress {
+  display: block;
+  width: 100%;
+  height: 13px;
+  accent-color: #22775d;
+}
+.statline .line {
+  border: none;
+  padding-bottom: 3px;
+}
+.statline small,
+.letter small {
+  color: var(--muted);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px;
+  border-bottom: 1px solid var(--edge);
+}
+.check input {
+  margin: 0;
+  min-height: 20px;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.sso {
+  display: block;
+  text-align: center;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 14px;
+  font-weight: 600;
+}
+aside {
+  max-height: 95vh;
+  overflow: auto;
+}
+article {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  aside {
+    max-height: none;
+    overflow: visible;
+  }
+  .toolbar {
+    gap: 7px;
+  }
+  .toolbar button {
+    padding-inline: 10px;
+  }
+  .agenda {
+    padding: 17px;
+  }
+  .agenda h2 {
+    font-size: 23px;
+  }
+  .agenda .actions {
+    gap: 7px;
+  }
+  .agenda button {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .line {
+    font-size: 14px;
+  }
+  #jump {
+    font-size: 16px;
+  }
+}
+@media print {
+  .toolbar,
+  .agenda,
+  #network {
+    display: none;
+  }
+}
+.studentDock {
+  display: none;
+}
+@media (max-width: 740px) {
+  body:has(.studentDock) {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .studentDock {
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: var(--paper);
+    border-top: 1px solid var(--edge);
+    box-shadow: 0 -5px 24px #062f340b;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 5px 3px calc(5px + env(safe-area-inset-bottom));
+    z-index: 4;
+  }
+  .studentDock button {
+    font-size: 11px;
+    font-weight: 550;
+    padding: 5px 0;
+    color: var(--muted);
+    background: transparent;
+    display: grid;
+    gap: 3px;
+    place-items: center;
+  }
+  .studentDock button[aria-current="page"] {
+    color: var(--accent);
+    background: var(--soft);
+  }
+  .studentDock button:nth-child(3) {
+    background: var(--green);
+    color: var(--gold);
+  }
+  body:has(.studentDock) #notice:not(:empty) {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    z-index: 5;
+  }
+}
+.brand {
+  max-width: 60%;
+  overflow-wrap: anywhere;
+  font-size: clamp(18px, 2vw, 29px);
+  line-height: 1.1;
+}
+.brand img {
+  object-fit: contain;
+  flex: none;
+}
+@media (max-width: 620px) {
+  header {
+    height: auto;
+    min-height: 72px;
+    padding-block: 10px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+}

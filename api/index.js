@@ -56,6 +56,12 @@ const classAccess = (c, u, v) =>
     "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id WHERE s.id=$1 AND m.institution_id=$2 AND ($3='admin' OR m.lecturer_id=$4)",
     [id(v), u.institution_id, u.role, u.id],
   );
+const teachingAccess = (c, u, m) =>
+  one(
+    c,
+    "SELECT id FROM modules WHERE id=$1 AND institution_id=$2 AND ($3='admin' OR lecturer_id=$4 OR EXISTS(SELECT 1 FROM duties d WHERE d.module_id=$1 AND d.staff_id=$4 AND d.duty='Tutor'))",
+    [id(m), u.institution_id, u.role, u.id],
+  );
 const cookie = (res, t, max) =>
   res.setHeader(
     "Set-Cookie",
@@ -93,9 +99,12 @@ async function login(req, res, b) {
   ).rows[0];
   if (!(await s.checkPassword(b.password, u?.password_hash)) || !u)
     fail(401, "Incorrect email or password");
+  return issueSession(res, u, key);
+}
+async function issueSession(res, u, key) {
   const token = s.random();
   await tx(async (c) => {
-    await c.query("DELETE FROM login_limits WHERE key=$1", [key]);
+    if (key) await c.query("DELETE FROM login_limits WHERE key=$1", [key]);
     await c.query("DELETE FROM auth_sessions WHERE expires_at<now()");
     await c.query(
       "INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",
@@ -110,16 +119,22 @@ async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   try {
+    if (req.method === "GET" && req.query?.sso)
+      return await require("../lib/sso").sso(req, res, db(), (u) =>
+        issueSession(res, u),
+      );
     if (req.method !== "POST") {
       if (req.method === "GET") {
         try {
           await db().query(
-            "SELECT target FROM institutions, revisions WHERE version=3 LIMIT 1",
+            "SELECT palette FROM institutions, revisions WHERE version=4 LIMIT 1",
           );
           const exists = (await db().query("SELECT 1 FROM users LIMIT 1"))
             .rowCount;
           return res.status(200).json({
             service: "EdUTEND",
+            version: "4.0",
+            sso: require("../lib/sso").enabled,
             database: "ready",
             setupAvailable: !exists && Boolean(process.env.EDUTEND_SETUP_HASH),
           });
@@ -386,13 +401,32 @@ async function handler(req, res) {
       case "session.create": {
         roles(u, "admin", "lecturer");
         out = await tx(async (c) => {
-          await moduleAccess(c, u, b.module);
+          await teachingAccess(c, u, b.module);
+          const kind = b.kind || "Lecture";
+          if (!require("../lib/campus").types.includes(kind))
+            fail(400, "Unknown activity");
+          const rule = (
+            await c.query(
+              "SELECT * FROM teaching_rules WHERE module_id=$1 AND kind=$2",
+              [b.module, kind],
+            )
+          ).rows[0];
           const minutes = integer(b.minutes, 1, 240),
-            late = integer(b.late, 0, minutes);
+            late = rule
+              ? Math.min(rule.grace, minutes)
+              : integer(b.late, 0, minutes);
           const r = await one(
             c,
-            "INSERT INTO class_sessions(module_id,label,ends_at,late_after,secret) VALUES($1,$2,now()+$3*interval '1 minute',now()+$4*interval '1 minute',$5) RETURNING id",
-            [b.module, text(b.label), minutes, late, s.random()],
+            "INSERT INTO class_sessions(module_id,label,ends_at,late_after,secret,kind,required_rate) VALUES($1,$2,now()+$3*interval '1 minute',now()+$4*interval '1 minute',$5,$6,$7) RETURNING id",
+            [
+              b.module,
+              text(b.label),
+              minutes,
+              late,
+              s.random(),
+              kind,
+              rule?.target || u.target,
+            ],
           );
           if (b.slot)
             await one(
@@ -408,7 +442,11 @@ async function handler(req, res) {
       case "session.close": {
         roles(u, "admin", "lecturer");
         out = await tx(async (c) => {
-          await classAccess(c, u, b.session);
+          await one(
+            c,
+            "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id WHERE s.id=$1 AND m.institution_id=$2 AND ($3='admin' OR m.lecturer_id=$4 OR EXISTS(SELECT 1 FROM duties d WHERE d.module_id=m.id AND d.staff_id=$4 AND d.duty='Tutor'))",
+            [id(b.session), u.institution_id, u.role, u.id],
+          );
           await c.query(
             "UPDATE class_sessions SET closed_at=COALESCE(closed_at,now()) WHERE id=$1",
             [b.session],
@@ -420,7 +458,11 @@ async function handler(req, res) {
       }
       case "qr": {
         roles(u, "admin", "lecturer");
-        const a = await classAccess(c, u, b.session);
+        const a = await one(
+          c,
+          "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id WHERE s.id=$1 AND m.institution_id=$2 AND ($3='admin' OR m.lecturer_id=$4 OR EXISTS(SELECT 1 FROM duties d WHERE d.module_id=m.id AND d.staff_id=$4 AND d.duty='Tutor'))",
+          [id(b.session), u.institution_id, u.role, u.id],
+        );
         if (a.closed_at || new Date(a.ends_at) <= new Date())
           fail(409, "Session is closed");
         const token = s.qrToken(a.id, a.secret);
@@ -444,7 +486,7 @@ async function handler(req, res) {
         out = await tx(async (c) => {
           const a = await one(
             c,
-            "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id JOIN roster_members e ON e.session_id=s.id WHERE s.id=$1 AND e.student_id=$2 AND m.institution_id=$3 FOR UPDATE OF s",
+            "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id JOIN roster_members e ON e.session_id=s.id WHERE s.id=$1 AND e.student_id=$2 AND m.institution_id=$3 FOR SHARE OF s",
             [sid, u.id, u.institution_id],
           );
           if (a.closed_at || new Date(a.ends_at) <= new Date())
@@ -458,6 +500,10 @@ async function handler(req, res) {
             )
           ).rows[0];
           if (!r) fail(409, "Attendance already recorded");
+          await c.query("INSERT INTO notices(recipient,body) VALUES($1,$2)", [
+            u.id,
+            a.label + " · " + r.status + " recorded",
+          ]);
           await audit(c, u, action, { session: sid, status: r.status });
           return r;
         });
@@ -469,7 +515,7 @@ async function handler(req, res) {
         out = {
           roster: await rows(
             c,
-            "SELECT u.id,u.name,u.email,COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<now() THEN 'absent' ELSE 'pending' END) status FROM roster_members e JOIN users u ON u.id=e.student_id JOIN class_sessions s ON s.id=e.session_id LEFT JOIN attendance a ON a.student_id=u.id AND a.session_id=s.id WHERE s.id=$1 ORDER BY u.name",
+            "SELECT u.id,u.name,u.email,a.status IS NOT NULL AS recorded,COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<now() THEN 'absent' ELSE 'pending' END) status FROM roster_members e JOIN users u ON u.id=e.student_id JOIN class_sessions s ON s.id=e.session_id LEFT JOIN attendance a ON a.student_id=u.id AND a.session_id=s.id WHERE s.id=$1 ORDER BY u.name",
             [a.id],
           ),
         };
@@ -481,6 +527,7 @@ async function handler(req, res) {
           fail(400, "Invalid status");
         out = await tx(async (c) => {
           const a = await classAccess(c, u, b.session);
+          if (a.cancelled) fail(409, "Cancelled class");
           const old = await lockMark(c, a.id, id(b.student));
           const reason = text(b.reason, 500);
           await c.query(
@@ -542,6 +589,10 @@ async function handler(req, res) {
               "INSERT INTO attendance(session_id,student_id,status) VALUES($1,$2,'excused') ON CONFLICT(session_id,student_id) DO UPDATE SET status='excused'",
               [r.session_id, r.student_id],
             );
+          await c.query("INSERT INTO notices(recipient,body) VALUES($1,$2)", [
+            r.student_id,
+            "Absence request " + b.status + ". See Requests for details.",
+          ]);
           await audit(c, u, action, {
             request: r.id,
             session: r.session_id,
@@ -553,7 +604,19 @@ async function handler(req, res) {
         break;
       }
       default:
-        fail(400, "Unknown operation");
+        out = await tx((c) =>
+          require("../lib/campus").campus(c, u, b, {
+            text,
+            id,
+            integer,
+            roles,
+            fail,
+            one,
+            audit,
+            moduleAccess,
+            key,
+          }),
+        );
     }
     return res.status(200).json(out);
   } catch (e) {

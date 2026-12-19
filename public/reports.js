@@ -47,11 +47,23 @@ function sheet() {
       ]),
     ];
   return [
-    ["Student", "Module", "Term", "Attended", "Eligible", "Rate", "Needed"],
+    [
+      "Student",
+      "Module",
+      "Term",
+      "Activity",
+      "Target",
+      "Attended",
+      "Eligible",
+      "Rate",
+      "Needed",
+    ],
     ...data.report.map((r) => [
       r.student,
       r.code,
       r.term,
+      r.kind,
+      r.policy_target + "%",
       r.hits,
       r.total,
       percent(r.hits, r.total),

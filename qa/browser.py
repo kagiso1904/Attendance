@@ -19,7 +19,7 @@ with TemporaryDirectory() as folder, sync_playwright() as p:
     d.value.save_as(os.path.join(folder,'report.xlsx'))
    if name=='Attendance' and role!='student':
     f=page.locator('form[data-action="session.create"]')
-    f.locator('select').select_option(index=1)
+    f.locator('select[name=module]').select_option(index=1)
     f.locator('[name=label]').fill('Practical')
     click('Open session')
     page.wait_for_selector('#qrimage')

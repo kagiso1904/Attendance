@@ -8,6 +8,7 @@ async function practice(action, b) {
     const at = (n) => new Date(Date.now() + n * 86400000).toISOString();
     const names = ["Anele Dube", "Lebo Molefe", "Naledi Dlamini", "Zola Adams"];
     persona = {
+      id: "demo-" + role,
       role,
       name:
         role === "admin"
@@ -20,6 +21,10 @@ async function practice(action, b) {
     const modules = ["Programming", "Databases", "Networks"].map(
       (title, i) => ({
         title,
+        campus: "Mthatha",
+        faculty: "Science",
+        programme: "BSc Computing",
+        cohort: "Group A",
         id: "m" + i,
         term: "2026 · S2",
         department: i === 2 ? "Engineering" : "Computing",
@@ -32,6 +37,8 @@ async function practice(action, b) {
         const hits = Math.min(10, [6, 7, 9][i] + j);
         return {
           ...m,
+          kind: "Lecture",
+          policy_target: 75,
           student,
           student_id: "s" + j,
           module_id: m.id,
@@ -49,6 +56,48 @@ async function practice(action, b) {
     );
     sample = {
       pending: 1,
+      devices: 1,
+      brand: {
+        palette: "Forest",
+        contact: "Student affairs · Main campus",
+        retention_days: 90,
+      },
+      inbox: [
+        {
+          id: "welcome",
+          body: "Welcome to the sample campus. Explore your timetable and attendance reports.",
+          created_at: at(-1),
+          priority: "Normal",
+        },
+      ],
+      duties: [],
+      cases:
+        role === "student"
+          ? []
+          : [
+              {
+                id: "case1",
+                student: names[1],
+                category: "Academic advice",
+                stage: "Reviewing",
+                detail:
+                  "I missed two tutorials and would like a catch-up plan.",
+                module_id: "m1",
+                code: "DBS202",
+              },
+            ],
+      rules: modules.map((m) => ({
+        ...m,
+        kind: "Lecture",
+        target: 75,
+        grace: 5,
+      })),
+      executive: modules.map((m, i) => ({
+        ...m,
+        students: 40,
+        total: 100,
+        hits: [82, 72, 91][i],
+      })),
       activity: { legacy: 0, active: 0 },
       workload: [{ lecturer: "Dr Sam Kriel", classes: 30 }],
       modules,
@@ -100,6 +149,27 @@ async function practice(action, b) {
     };
   }
   if (action === "me") return persona;
+  if (action === "resolve") {
+    Object.assign(
+      sample.cases.find((x) => x.id === b.ticket),
+      { stage: b.stage, reply: b.reply, due: b.due },
+    );
+    return {};
+  }
+  if (action === "duty") {
+    sample.duties = sample.duties.filter(
+      (d) => d.module_id !== b.module || d.staff_id !== b.staff,
+    );
+    if (b.duty !== "Remove")
+      sample.duties.push({
+        staff_id: b.staff,
+        module_id: b.module,
+        duty: b.duty,
+        code: sample.modules.find((m) => m.id === b.module).code,
+        name: sample.users.find((u) => u.id === b.staff).name,
+      });
+    return {};
+  }
   if (action === "dashboard")
     return {
       ...sample,
@@ -116,6 +186,55 @@ async function practice(action, b) {
           .includes((b.search || "").toLowerCase()),
       ),
     };
+  if (action === "read") {
+    sample.inbox.find((x) => x.id === b.notice).seen = true;
+    return {};
+  }
+  if (action === "brand") {
+    sample.brand = {
+      ...sample.brand,
+      palette: b.palette,
+      contact: b.contact,
+      retention_days: b.days,
+    };
+    return {};
+  }
+  if (action === "request") {
+    sample.cases.push({
+      id: crypto.randomUUID(),
+      category: b.category,
+      stage: "Submitted",
+      student: persona.name,
+      detail: b.detail,
+    });
+    return {};
+  }
+  if (action === "announce") {
+    sample.inbox.unshift({
+      ...b,
+      id: crypto.randomUUID(),
+      created_at: new Date(),
+    });
+    return {};
+  }
+  if (action === "structure") {
+    Object.assign(
+      sample.modules.find((m) => m.id === b.module),
+      b,
+    );
+    return {};
+  }
+  if (action === "rule") {
+    sample.rules.unshift({
+      ...b,
+      code: sample.modules.find((m) => m.id === b.module).code,
+    });
+    return {};
+  }
+  if (action === "session.cancel") {
+    sample.sessions.find((s) => s.id === b.session).cancelled = true;
+    return {};
+  }
   if (action === "qr")
     return {
       image: "/practice.svg",

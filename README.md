@@ -1,6 +1,36 @@
-# EdUTEND 3.0
+# EdUTEND 4.0
 
 A South African university attendance workspace for administrators, lecturers and students. Original EdUTEND project credited to Code Crafters / Kay-M (MIT).
+## University release
+
+| Workspace | What to try |
+|---|---|
+| University | Set the portal title, authorised PNG crest, colour family, contact, retention window and teaching structure. Configure rules by module and activity. |
+| Attendance | Choose a lecture, tutorial, practical or placement. The activity rule overrides grace minutes. Target and activity are recorded with the class. Cancelling preserves the marks and excludes the class from rates. |
+| Student services | Students can submit a dispute, a support request or a privacy request. Administrators assign advisors and set a review date. Students can see responses. Record sensitive evidence only through approved institutional systems. |
+| Inbox | Read announcements and confirmations. Messages refresh on dashboard load. No external SMS, mail or push service is required. |
+| Insights | Compare campus, faculty, department, qualification and term. The executive dataset omits modules with fewer than five participating students. This threshold alone does not guarantee anonymity. |
+| Privacy | Revoke other sessions, remove local data, request data review or choose low-data mode. Administrators can manually clear expired read notices. Other records are retained until an approved retention process is configured. |
+| Timetable | Download a calendar snapshot as ICS. Refresh the file after changes. |
+
+### Accounts and access
+
+Use institutional administration and teaching accounts for staff. Additional duties are per module. A tutor can open, display and close sessions in an assigned module. Advisors see specifically assigned cases. Deans, heads, coordinators and auditors get grouped insights for delegated modules. These duties add to existing teaching rights. Platform administration remains outside the app. Removing a duty does not remove an independently assigned lecturer role.
+
+### Integration boundaries
+
+Directory creates new accounts. University accepts up to 500 existing student email addresses per module from an LMS or registry export. Validate the module and term before submitting. No automated withdrawals or two-way SIS connections occur.
+
+The optional OpenID Connect adapter requires OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_SECRET, OIDC_INSTITUTION (local institution UUID) and OIDC_ORIGIN (HTTPS site origin without trailing slash). Register the exact callback at /api?sso=callback. Use an institution-controlled issuer with verified email claims. Only active, previously provisioned accounts in that institution which completed initial password change can sign in. Test the provider in a separate preview before enabling. Local login remains available. This does not enforce institution-wide MFA.
+
+### Offline and accessible workflows
+
+Load a lecturer register online first. Select students while disconnected in the same tab and return online to confirm. A conflicting mark rejects the entire batch. The student can save the open class reference as a review draft and submit a dispute when connected. Drafts live in session storage. Automatic background attendance submission is disabled. The student guide has five language options. The main interface remains in English and translations need campus review.
+
+### Release checks
+
+Run npm ci and npm run build. Run node qa/cohort.js for an isolated 5,000-row SQL fixture. This is not a load test of 5,000 simultaneous browsers. Use the v4 upgrade script against an isolated v3 branch first, then apply in one transaction as the database owner. Verify the runtime role and scoped grants match the installation. The application build checks revision 4 and tests synthetic account workflows in a rolled-back savepoint. A code rollback can leave the additive v4 columns and tables in place. Reconcile cancelled classes before using legacy reports.
+
 
 ## Explore in three minutes
 
@@ -53,6 +83,6 @@ For a static demo, serve public using python -m http.server 8050 --directory pub
 
 The static shell excludes API responses. Offline timetables require an explicit save on a private device and are cleared on sign-out. Check-in requires a connection. QR display counts update at code rotation. Shared codes cannot establish physical presence. CSV and Excel exports are local. PDF uses the browser print dialog.
 
-There are no paid integrations. Use the existing free allowances and monitor quotas. The application does not provision services. Large cohorts need load and concurrency tests before rollout. Student-module summaries and full report datasets are currently fetched together. Test real cameras, assistive technology, device installation, backups and record retention with the institution before admitting real students. External identity federation, campus LMS synchronisation and translated interfaces require further integration.
+There are no paid integrations. Use the existing free allowances and monitor quotas. The application does not provision services. Large cohorts need load and concurrency tests before rollout. Student-module summaries and full report datasets are currently fetched together. Test real cameras, assistive technology, device installation, backups and record retention with the institution before admitting real students. Campus-specific provider validation, direct LMS synchronisation and full interface translation require further integration.
 
 For installations with a restricted runtime role, the production upgrade uses the project's direct Neon connection only after matching the endpoint, database name and institution table identity against the EdUTEND connection. It targets the EdUTEND database exclusively. The runtime account receives access to required v3 objects and repeats the workflow checks. It does not need schema creation rights.

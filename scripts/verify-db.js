@@ -176,6 +176,13 @@ async function release(c, exec = (sql) => c.query(sql), appRole) {
         const role = (
           await c.query("SELECT quote_ident($1::text) AS name", [appRole])
         ).rows[0].name;
+        await c.query(
+          "GRANT SELECT,INSERT,UPDATE ON teaching_rules,student_cases TO " +
+            role,
+        );
+        await c.query(
+          "GRANT SELECT,INSERT,UPDATE,DELETE ON duties,notices TO " + role,
+        );
         await c.query("GRANT SELECT ON revisions,class_results TO " + role);
         await c.query(
           "GRANT SELECT,INSERT ON roster_members,followups TO " + role,
@@ -205,6 +212,12 @@ async function release(c, exec = (sql) => c.query(sql), appRole) {
       );
       assert.equal(missing.rows.length, 0);
     }
+    assert.equal(
+      (await c.query("SELECT version FROM revisions WHERE version=4")).rows
+        .length,
+      1,
+      "Apply the reviewed v4 migration before deployment",
+    );
     const history = await c.query(
       "SELECT EXISTS(SELECT FROM class_sessions WHERE reconstructed) AS legacy",
     );
@@ -236,7 +249,10 @@ function migrationURL(runtime, direct) {
     !url.pathname.slice(1)
   )
     throw Object.assign(Error("Neon endpoint mismatch"), {
-      phase: normal(url.hostname)!==normal(admin.hostname)?"different-endpoints":"invalid-target",
+      phase:
+        normal(url.hostname) !== normal(admin.hostname)
+          ? "different-endpoints"
+          : "invalid-target",
     });
   admin.pathname = url.pathname;
   return admin.href;
@@ -257,7 +273,8 @@ async function main() {
       else {
         const connectionString = migrationURL(
           process.env.EDUTEND_DATABASE_URL || process.env.DATABASE_URL,
-          process.env.EDUTEND_MIGRATION_URL || process.env.DATABASE_URL_UNPOOLED,
+          process.env.EDUTEND_MIGRATION_URL ||
+            process.env.DATABASE_URL_UNPOOLED,
         );
         owner = new (require("pg").Client)({
           connectionString,
@@ -280,8 +297,8 @@ async function main() {
       }
       console.log(
         result.installed
-          ? "EdUTEND v3 already installed"
-          : "EdUTEND v3 snapshot and migration verified",
+          ? "EdUTEND 4.0 schema verified"
+          : "EdUTEND snapshot and migration verified",
       );
       console.log(
         "EdUTEND authenticated admin, lecturer and student checks passed; test changes rolled back",

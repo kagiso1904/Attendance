@@ -13,7 +13,14 @@ function navIcon(tab) {
   };
   return (
     '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" fill="none"><path d="' +
-    paths[tab] +
+    (paths[tab] ||
+      {
+        Inbox: "M3 5h18v14H3zM3 6l9 7 9-7",
+        Privacy: "M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6",
+        University: "M2 8l10-6 10 6zM5 11v8M12 11v8M19 11v8M2 22h20",
+        Insights: paths.Reports,
+        "Student services": paths.Support,
+      }[tab]) +
     '"/></svg>'
   );
 }
@@ -204,9 +211,18 @@ function render() {
     "Attendance",
     "Timetable",
     "Requests",
+    "Inbox",
+    "Student services",
+    ...(admin ||
+    data.duties.some((d) =>
+      ["Dean", "Auditor", "Head of department", "Coordinator"].includes(d.duty),
+    )
+      ? ["Insights"]
+      : []),
     ...(staff ? ["Support"] : []),
     "Reports",
-    ...(admin ? ["Directory", "Audit"] : []),
+    ...(admin ? ["University", "Directory", "Audit"] : []),
+    "Privacy",
     "Settings",
   ];
   const rows = data.report,
@@ -236,7 +252,13 @@ function render() {
           "</button>",
       )
       .join("") +
-    "</nav></aside><article>" +
+    '</nav></aside><article><div class="toolbar"><div class="jump"><input id="jump" type="search" placeholder="Search modules and pages · Ctrl K" aria-label="Search modules and pages"><div id="results"></div></div><span id="network" role="status"></span>' +
+    button(
+      "tab",
+      "Inbox",
+      "Inbox · " + data.inbox.filter((n) => !n.seen).length,
+    ) +
+    "</div>" +
     (demo
       ? '<p class="demo">Sample campus · Fictional records' +
         (staff ? "" : " · Use DEMO to check in") +
@@ -267,7 +289,7 @@ function render() {
       [
         "Attendance",
         percent(tot.hits, tot.total),
-        "Target " + data.target + "%",
+        "Default target " + data.target + "%",
         "Reports",
       ],
       [
@@ -280,7 +302,7 @@ function render() {
       [
         staff ? "Review flags" : "Modules to review",
         risk.length,
-        staff ? "Student–module pairs" : "View progress",
+        staff ? "Activity rules" : "View progress",
         staff ? "Support" : "Reports",
       ],
     ];
@@ -371,7 +393,8 @@ function render() {
               (r) =>
                 "<tr>" +
                 [
-                  r.name || r.code,
+                  r.name ||
+                    r.code + " · " + r.kind + " · " + r.policy_target + "%",
                   r.hits + " / " + r.total,
                   percent(r.hits, r.total),
                   staff ? r.excused : (r.needed ?? "Cannot reach 100%"),
@@ -680,6 +703,7 @@ function render() {
             opt(modules, (m) => m.code + " · " + m.title),
           ) +
             field("Session title", "label") +
+            kindField() +
             field(
               "Duration in minutes",
               "minutes",
@@ -716,14 +740,15 @@ function render() {
                 "<tr>" +
                 cell(s.code) +
                 cell(
-                  s.label +
+                  (s.kind ? s.kind + " · " : "") +
+                    s.label +
                     (s.receipt ? " · Recorded " + date(s.receipt) : "") +
                     (s.reconstructed ? " · reconstructed roster" : ""),
                 ) +
                 cell(date(s.starts_at)) +
                 cell(
                   staff
-                    ? (open ? "Open" : "Closed") +
+                    ? (s.cancelled ? "Cancelled" : open ? "Open" : "Closed") +
                         " · " +
                         s.attended +
                         "/" +
@@ -731,14 +756,22 @@ function render() {
                     : s.my_status,
                 ) +
                 "<td>" +
-                (staff
-                  ? (open
-                      ? button("qr", s.id, "QR") +
-                        button("session.close", s.id, "Close")
-                      : "") + button("roster", s.id, "Roster")
-                  : s.my_status === "absent" && !s.requested
-                    ? button("absence", s.id, "Request absence")
-                    : "") +
+                (s.cancelled
+                  ? "Cancelled"
+                  : staff
+                    ? (open
+                        ? button("qr", s.id, "QR") +
+                          button("session.close", s.id, "Close")
+                        : "") +
+                      button("roster", s.id, "Roster") +
+                      button("registerOpen", s.id, "Manual register") +
+                      button("cancelClass", s.id, "Cancel class")
+                    : (s.my_status === "absent" && !s.requested
+                        ? button("absence", s.id, "Request absence")
+                        : "") +
+                      (!open
+                        ? button("dispute", s.id, "Dispute")
+                        : button("saveClaim", s.id, "Save review draft"))) +
                 "</td></tr>"
               );
             }),
@@ -851,7 +884,30 @@ function render() {
   }
   app.innerHTML =
     html +
+    campusPanels(admin, staff, pick) +
     '<section class="panel wide" id="detail" hidden></section></div></article>';
+  campusReady();
+  connection();
+  if (!staff)
+    app.insertAdjacentHTML(
+      "beforeend",
+      '<div class="studentDock" aria-label="Student shortcuts">' +
+        ["Overview", "Timetable", "Attendance", "Inbox", "Student services"]
+          .map(
+            (t, i) =>
+              '<button data-click="tab" data-id="' +
+              t +
+              '" aria-current="' +
+              (t === tab ? "page" : "false") +
+              '">' +
+              navIcon(t) +
+              "<span>" +
+              ["Home", "Schedule", "Check in", "Messages", "Help"][i] +
+              "</span></button>",
+          )
+          .join("") +
+        "</div>",
+    );
   const nav = app.querySelector("nav");
   const current = nav.querySelector('[aria-current="page"]');
   nav.scrollLeft =
@@ -908,6 +964,7 @@ async function showQR(id) {
 
 function detail(html) {
   const d = document.querySelector("#detail");
+  d.onchange = null;
   d.classList.remove("hall");
   d.hidden = false;
   d.innerHTML = html;
@@ -963,6 +1020,10 @@ async function roster(id) {
   );
 }
 async function camera() {
+  if (lowData())
+    throw Error(
+      "Use the attendance code or turn off low-data mode in Privacy.",
+    );
   await vendor("jsqr");
   stopCamera();
   const area = document.querySelector("#camera");
@@ -1025,6 +1086,19 @@ document.addEventListener("submit", async (ev) => {
   try {
     const b = Object.fromEntries(new FormData(target));
     const action = target.id === "login" ? "login" : target.dataset.action;
+    if (action === "identity") {
+      if (b.logo?.size > 18000 || (b.logo?.size && b.logo.type !== "image/png"))
+        throw Error("Choose a PNG up to 18 KB.");
+      b.logo =
+        b.logo?.size && b.remove !== "yes"
+          ? await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(b.logo);
+            })
+          : "";
+    }
     if (action === "search") {
       filters.search = b.search;
       filters.users = 0;
@@ -1043,7 +1117,35 @@ document.addEventListener("submit", async (ev) => {
       !confirm("Confirm " + action + "? This action will be recorded.")
     )
       return;
+    if (!navigator.onLine && action === "checkin") {
+      msg(
+        "Offline. No attendance recorded. Ask your lecturer to use the manual register, or send a review request when online.",
+      );
+      return;
+    }
+    if (action === "register") {
+      b.ids = new FormData(target).getAll("present");
+      if (!navigator.onLine)
+        throw Error(
+          "Offline. Your selection is saved in this tab. Submit after reconnecting.",
+        );
+    }
+    if (
+      ["announce", "session.cancel", "register", "sync", "resolve"].includes(
+        action,
+      ) &&
+      !confirm("Confirm this update for your institution?")
+    )
+      return;
     const r = await api(action, b);
+    if (action === "register") sessionStorage.removeItem("edtDraft:" + me.id);
+    if (
+      action === "request" &&
+      b.session &&
+      JSON.parse(sessionStorage.getItem("edtClaim:" + me.id) || "null") ===
+        b.session
+    )
+      sessionStorage.removeItem("edtClaim:" + me.id);
     if (action === "session.create") {
       tab = "Attendance";
       filters.sessions = 0;
@@ -1071,7 +1173,83 @@ document.addEventListener("click", async (ev) => {
     id = b.dataset.id;
   b.disabled = true;
   try {
-    if (action === "tab") {
+    if (action === "read") {
+      await api("read", { notice: id });
+      await load();
+    } else if (action === "registerOpen") {
+      await registerSession(id);
+    } else if (action === "reviewDraft") {
+      const session = JSON.parse(
+        sessionStorage.getItem("edtClaim:" + me.id) || "null",
+      );
+      if (!session) return;
+      detail(
+        "<h2>Confirm attendance review</h2>" +
+          form(
+            "request",
+            hidden("category", "Attendance dispute") +
+              hidden("session", session) +
+              field(
+                "Explain the connection issue",
+                "detail",
+                "text",
+                'maxlength="500"',
+              ),
+            "Send for review",
+          ),
+      );
+    } else if (action === "saveClaim") {
+      sessionStorage.setItem("edtClaim:" + me.id, JSON.stringify(id));
+      msg(
+        "Saved in this tab. Reconnect, then open Student services to submit. No attendance recorded.",
+      );
+    } else if (action === "cancelClass")
+      detail(
+        "<h2>Cancel class and exclude it from reports</h2>" +
+          form(
+            "session.cancel",
+            hidden("session", id) + field("Reason", "reason"),
+            "Cancel this class",
+          ),
+      );
+    else if (action === "dispute")
+      detail(
+        "<h2>Dispute attendance</h2>" +
+          form(
+            "request",
+            hidden("category", "Attendance dispute") +
+              hidden("session", id) +
+              field("What needs correcting?", "detail"),
+            "Send for review",
+          ),
+      );
+    else if (action === "others") {
+      await api("signoutOthers");
+      await load();
+      msg("Other sessions closed");
+    } else if (action === "low") {
+      localStorage.setItem("edtLow", lowData() ? "0" : "1");
+      render();
+    } else if (action === "clearLocal") {
+      localStorage.removeItem("edtSchedule");
+      sessionStorage.removeItem("edtDraft:" + me.id);
+      sessionStorage.removeItem("edtClaim:" + me.id);
+      render();
+      msg("Saved schedule and draft removed");
+    } else if (action === "purge") {
+      if (confirm("Permanently remove expired read notices?")) {
+        await api("purge");
+        await load();
+        msg("Retention rule applied");
+      }
+    } else if (action === "printInsights") {
+      if (!demo) await api("export", { report: "Insights", format: "pdf" });
+      window.print();
+    } else if (action === "ical") {
+      if (!demo)
+        await api("export", { report: "Timetable", format: "calendar" });
+      calendar();
+    } else if (action === "tab") {
       tab = id;
       render();
       app.querySelector("h1").focus();
@@ -1124,6 +1302,7 @@ document.addEventListener("click", async (ev) => {
           hidden("slot", id) +
             hidden("module", t.module_id) +
             hidden("label", t.label) +
+            kindField() +
             field(
               "Duration (minutes)",
               "minutes",
@@ -1144,8 +1323,12 @@ document.addEventListener("click", async (ev) => {
     else if (action === "leave") {
       if (document.fullscreenElement) await document.exitFullscreen();
       render();
-    } else if (action === "export") await exportReport(id);
-    else if (action === "logout") {
+    } else if (action === "export") {
+      if (!demo) await api("export", { report: reportType, format: id });
+      await exportReport(id);
+    } else if (action === "logout") {
+      sessionStorage.removeItem("edtClaim:" + me.id);
+      sessionStorage.removeItem("edtDraft:" + me.id);
       if (demo) {
         location.href = "/";
         return;
@@ -1184,6 +1367,7 @@ document.addEventListener("click", async (ev) => {
       await load();
       msg("Decision saved");
     } else if (action === "csv") {
+      if (!demo) await api("export", { report: "Roster", format: "roster" });
       const { roster: r } = await api("roster", { session: id });
       const blob = new Blob(
         [
@@ -1224,6 +1408,13 @@ if (!demo)
           : "Service setup pending — contact administrator";
       if (!r.ok) return;
       const info = await r.json();
+      if (info.sso)
+        document
+          .querySelector("#login")
+          ?.insertAdjacentHTML(
+            "beforebegin",
+            '<a class="sso" href="/api?sso=start">University single sign-on</a>',
+          );
       const login = document.querySelector(".login");
       if (info.setupAvailable && login) {
         login.insertAdjacentHTML(
@@ -1251,6 +1442,10 @@ if (!demo)
       const h = document.querySelector("#health");
       if (h) h.textContent = "Service unavailable";
     });
+if (location.search.includes("signin=failed"))
+  msg(
+    "University sign-in could not be completed. Check your account with your administrator.",
+  );
 load().catch((err) => {
   if (!/Sign in required|Session expired/.test(err.message)) msg(err.message);
 });
