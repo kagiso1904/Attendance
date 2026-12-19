@@ -32,8 +32,8 @@ test("production upgrade, rollback on failure, authenticated workflows and safe 
     legacy: false,
   });
   assert.equal(
-    (await c.query("SELECT name FROM edutend_before_v3.institutions")).rows[0]
-      .name,
+    (await c.query("SELECT name FROM public.edutend_before_v3_institutions"))
+      .rows[0].name,
     "Existing campus",
   );
   assert.equal((await c.query("SELECT * FROM users")).rows.length, 0);

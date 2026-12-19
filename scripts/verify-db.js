@@ -124,6 +124,7 @@ async function rehearsal(c) {
   }
 }
 async function release(c, exec = (sql) => c.query(sql)) {
+  let step = "begin";
   await c.query("BEGIN");
   try {
     await exec(
@@ -147,19 +148,30 @@ async function release(c, exec = (sql) => c.query(sql)) {
           ),
         "Expected a dedicated EdUTEND v2 database",
       );
+      step = "lock";
       await c.query(
         "LOCK TABLE " + tables.join(",") + " IN SHARE ROW EXCLUSIVE MODE",
       );
-      await exec(
-        "CREATE SCHEMA edutend_before_v3; REVOKE ALL ON SCHEMA edutend_before_v3 FROM PUBLIC",
-      );
+      step = "snapshot";
       for (const t of tables) {
         await c.query(
-          "CREATE TABLE edutend_before_v3." + t + " AS TABLE public." + t,
+          "CREATE TABLE public.edutend_before_v3_" +
+            t +
+            " AS TABLE public." +
+            t,
         );
-        await c.query("REVOKE ALL ON edutend_before_v3." + t + " FROM PUBLIC");
+        await c.query(
+          "REVOKE ALL ON public.edutend_before_v3_" + t + " FROM PUBLIC",
+        );
+        await c.query(
+          "ALTER TABLE public.edutend_before_v3_" +
+            t +
+            " ENABLE ROW LEVEL SECURITY",
+        );
       }
+      step = "upgrade";
       await exec(schema);
+      step = "compare";
       for (const t of tables) {
         const key = ["enrolments", "attendance"].includes(t)
           ? t === "enrolments"
@@ -167,7 +179,7 @@ async function release(c, exec = (sql) => c.query(sql)) {
             : "session_id,student_id"
           : "id";
         const different = await c.query(
-          "SELECT 1 FROM edutend_before_v3." +
+          "SELECT 1 FROM public.edutend_before_v3_" +
             t +
             " old FULL JOIN public." +
             t +
@@ -186,6 +198,7 @@ async function release(c, exec = (sql) => c.query(sql)) {
       "SELECT EXISTS(SELECT FROM class_sessions WHERE reconstructed) AS legacy",
     );
     await c.query("SAVEPOINT smoke");
+    step = "roles";
     const tenant = await rehearsal(c);
     await c.query("ROLLBACK TO SAVEPOINT smoke");
     assert.equal(
@@ -196,6 +209,7 @@ async function release(c, exec = (sql) => c.query(sql)) {
     await c.query("COMMIT");
     return { installed, legacy: history.rows[0].legacy };
   } catch (error) {
+    error.phase = step;
     await c.query("ROLLBACK");
     throw error;
   }
@@ -229,6 +243,11 @@ async function main() {
 module.exports = { release };
 if (require.main === module)
   main().catch((error) => {
-    console.error("EdUTEND release stopped", error.code || error.name);
+    console.error(
+      "EdUTEND release stopped",
+      error.phase,
+      error.code || error.name,
+      error.routine,
+    );
     process.exitCode = 1;
   });
