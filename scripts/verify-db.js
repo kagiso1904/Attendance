@@ -261,7 +261,26 @@ async function main() {
   const pool = database.db();
   let owner;
   try {
-    const client = await pool.connect();
+    // Retry initial acquisition only. Never replay a migration or transaction.
+    let client;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        client = await pool.connect();
+        break;
+      } catch (error) {
+        error.phase = "runtime-connect";
+        if (
+          attempt === 3 ||
+          !(
+            /timeout|connection terminated/i.test(error.message) ||
+            ["ETIMEDOUT", "ECONNRESET", "57P03"].includes(error.code)
+          )
+        )
+          throw error;
+        console.log("Retrying database connection before release checks");
+        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+      }
+    }
     try {
       const runtime = (
         await client.query(
