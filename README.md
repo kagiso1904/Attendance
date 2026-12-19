@@ -1,18 +1,56 @@
-# EdUTEND 2.0
+# EdUTEND 3.0
 
-Replacement implementation for Code Crafters' EdUTEND academic attendance platform. Original project credited to Code Crafters / Kay-M (MIT). No demo users or synthetic attendance records are installed.
+A South African university attendance workspace for administrators, lecturers and students. Original EdUTEND project credited to Code Crafters / Kay-M (MIT).
 
-## Deploy
+## Explore in three minutes
 
-1. Provision a dedicated persistent PostgreSQL database (do not use an expiring free database for institutional records). Require verified TLS. Set DATABASE_URL in a private local .env and Vercel Preview/Production environment settings. Never commit secrets.
-2. Node 22: run npm install, npm test, npm run db:migrate. Set ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME, INSTITUTION_NAME in .env temporarily and run npm run db:admin. Remove bootstrap variables afterward. First sign-in requires password change. Repeat with a distinct email/institution for additional institutions.
-3. Deploy root on Vercel with build command npm run build and output public. /api GET returns 200 only when database/schema is reachable; application routes require HTTPS and same-origin requests. Test on a protected preview before promoting. Use a separate preview database if possible.
-4. Admin creates users, modules and enrolments; lecturer opens a session and displays rotating QR; student scans on phone or pastes code. Staff can review roster, export CSV, correct records with an audit reason, and review absence requests.
+Open the deployment home page. Choose a practice role to explore fictional Kwezi University data in memory. No account or database is needed for the walkthrough. Reload to reset. The practice adapter simulates selected workflows. It never submits attendance to an institution.
 
-## Scope and limitations
+| Role | Try this |
+| --- | --- |
+| Administrator | Compare department rates and lecturer workloads. Export the module report to Excel. |
+| Lecturer | Start a scheduled class from Timetable, show the full-screen practice QR and close the session. Open Support and record a follow-up. |
+| Student | Review recovery targets. Enter DEMO on Attendance or scan the practice QR from a second device. |
 
-This is an implementation baseline, not a certified production release. No migration of legacy browser-stored attendance. Login throttling, password hashing, server sessions, signed rotating QR, tenant and role checks, duplicate attendance constraint, CSV sanitisation, audit history, and unit tests are implemented. QR sharing cannot prove physical presence. The dashboard shows up to 200 latest sessions, so percentages are recent estimates, not lifetime academic reports. Before institutional launch: test database-backed role boundaries/concurrency, full browser workflows, load, backups/restores, MFA/SSO, accessible design, security review, data-retention policies, and institution approval. Email delivery, LMS integration, offline queue, PDF/XLSX reports, bulk imports, timetable integration, advanced reporting and real-time push are not implemented. Poll/refresh is used instead. Do not use with real student records before these gates are satisfied.
+Practice mode has fixed sample metrics. Account administration, actual scans against a live session, persistent changes and offline timetable storage require a configured deployment. Never enter personal records into the practice workspace.
 
-## First administrator activation
+## How it works
 
-If `EDUTEND_SETUP_HASH` is configured in Vercel, an empty database exposes the first-administrator setup form. The secret code is checked against its SHA-256 digest on the server. Initial setup is transaction-locked and disabled once the first institution or user exists. Remove the environment variable after activation. Never commit the activation code or database credentials. `node scripts/verify-db.js` checks target tables, applies the initial schema, exercises database writes in a rollback-only test transaction and verifies the unique attendance constraint. Run only against the dedicated EdUTEND database. 
+```mermaid
+flowchart TD
+  A[Browser] --> B{Workspace}
+  B --> C[Practice data in memory]
+  B --> D[Institution API]
+  D --> E[Role and module checks]
+  E --> F[Class roster and attendance]
+  E --> G[Schedule and student support]
+  F --> H[(PostgreSQL)]
+  G --> H
+  H --> I[Reports and recovery targets]
+```
+
+A class captures active enrolments when it opens. Withdrawing and re-enrolling changes future classes only. A transfer consists of withdrawal and enrolment in the destination module. Administrators set the institutional target in Settings. Modules define the academic term. Schedule dates use South African time.
+
+The denominator includes closed, eligible student-class pairs. Late arrivals count as attended. Excused absences are excluded. All terms are included unless filtered. The minimum number of consecutive future classes to attend is the ceiling of (target × eligible − 100 × attended) / (100 − target), floored at zero. After a missed class a 100% target is unreachable. The calculator assumes enough future classes remain.
+
+Support flags are prompts for staff review. They have no automatic academic consequences. A decline flag compares the two latest five-class periods when neither has excusals. Private follow-up notes are visible to authorised teaching staff and administrators. Review pending requests in Requests. An approval cannot replace a recorded attendance. Corrections require confirmation and an audited reason.
+
+## Build and test
+
+Use Node 22 and npm. Run npm ci, then npm run build. The build copies the local QR decoder and Excel compression library, checks JavaScript syntax and runs node --test. PGlite runs the PostgreSQL tests in memory without production credentials.
+
+For a static demo, serve public using python -m http.server 8050 --directory public and open http://localhost:8050/?demo=student. The static server has no API. For browser checks install Python Playwright and Chromium, then run python qa/browser.py with that server running. Set CHROME_PATH to use an existing Chromium binary.
+
+## Release and migration
+
+1. Use a dedicated PostgreSQL database. Keep EDUTEND_DATABASE_URL or DATABASE_URL in private environment settings. The first takes precedence. Use verified TLS. Keep preview and production records separate. Never commit credentials.
+2. Back up the target and test restoration. Rehearse npm run db:migrate on an isolated copy. The transaction adds the 3.0 objects and snapshots existing rosters once. **Version 2 has no enrolment dates.** Reconstructed rosters use current membership plus recorded marks. Verify them against institutional registers before using historical rates. The application labels these sessions.
+3. On a new installation only, temporarily set ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME and INSTITUTION_NAME. Run npm run db:admin and remove those settings. The alternative first administrator setup uses EDUTEND_SETUP_HASH on an empty database. Remove it after setup. Existing installations retain their accounts.
+4. Deploy with the Other preset, npm run build and public output. The build does not migrate any database. Apply the migration before directing authenticated users to version 3. Verify GET /api reports ready. Test a lecturer session, student check-in, attendance correction, approval conflict and export on a protected preview. Roll back application code if needed and preserve new records. Restore a database backup only after reconciling subsequent writes.
+5. For bulk creation use Directory and paste up to 25 tab-separated name, email and unique temporary password rows without a header. Each batch is transactional. Initial passwords must change on first login.
+
+## Operating boundaries
+
+The static shell excludes API responses. Offline timetables require an explicit save on a private device and are cleared on sign-out. Check-in requires a connection. QR display counts update at code rotation. Shared codes cannot establish physical presence. CSV and Excel exports are local. PDF uses the browser print dialog.
+
+There are no paid integrations. Use the existing free allowances and monitor quotas. The application does not provision services. Large cohorts need load and concurrency tests before rollout. Student-module summaries and full report datasets are currently fetched together. Test real cameras, assistive technology, device installation, backups and record retention with the institution before admitting real students. External identity federation, campus LMS synchronisation and translated interfaces require further integration.

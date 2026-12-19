@@ -1,0 +1,167 @@
+const test = require("node:test"),
+  assert = require("node:assert/strict");
+const { recovery } = require("../lib/dashboard");
+test("recovery uses future classes in denominator", () => {
+  assert.deepEqual(
+    [6, 7, 9].map((h) => recovery(h, 10, 75)),
+    [6, 2, 0],
+  );
+  assert.equal(recovery(8, 10, 100), null);
+});
+test("isolated Postgres • enrolment history, QR, reports, approvals and access", async (t) => {
+  const { PGlite } = require("@electric-sql/pglite");
+  const c = new PGlite();
+  t.after(() => c.close());
+  const schema = require("fs").readFileSync("db/schema.sql", "utf8");
+  await c.exec(schema);
+  const db = require("../lib/db"),
+    s = require("../lib/security");
+  db.db = () => c;
+  db.tx = (fn) => c.transaction(fn);
+  const api = require("../api");
+  async function client(role) {
+    const key = s.random();
+    const { id } = (
+      await c.query(
+        "INSERT INTO users(institution_id,email,name,role,password_hash,must_change) SELECT id,$1,$1,$2,'x',false FROM institutions WHERE name='Test' RETURNING id",
+        [key, role],
+      )
+    ).rows[0];
+    await c.query(
+      "INSERT INTO auth_sessions VALUES($1,$2,now()+interval '1 hour')",
+      [s.digest(key), id],
+    );
+    const call = async (action, b = {}, status = 200) => {
+      let code, body;
+      await api(
+        {
+          method: "POST",
+          headers: {
+            cookie: "edutend_session=" + key,
+            origin: "https://test",
+            host: "test",
+            "content-type": "application/json",
+          },
+          body: { action, ...b },
+        },
+        {
+          setHeader() {},
+          status(n) {
+            code = n;
+            return this;
+          },
+          json(v) {
+            body = v;
+          },
+        },
+      );
+      assert.equal(
+        code,
+        status,
+        action + ": " + body?.error + " (" + code + ")",
+      );
+      return body;
+    };
+    return Object.assign(call, { id });
+  }
+  await c.exec("INSERT INTO institutions(name) VALUES('Test')");
+  const admin = await client("admin"),
+    lec = await client("lecturer"),
+    student = await client("student"),
+    other = await client("student");
+  const { id: module } = await admin("module.create", {
+    lecturer: lec.id,
+    code: "CSC",
+    title: "Science",
+    department: "Science",
+    term: "2026",
+  });
+  await admin("enrol", { student: student.id, module });
+  await lec("schedule", {
+    module,
+    label: "Lab",
+    room: "101",
+    start: "2030-05-01T10:00",
+  });
+  const slot = (await student("dashboard")).schedule[0].id;
+  const open = async (slot) =>
+    (
+      await lec("session.create", {
+        slot,
+        module,
+        label: "Lab",
+        minutes: 30,
+        late: 5,
+      })
+    ).id;
+  const session = await open(slot);
+  await admin("enrol", { student: other.id, module });
+  await c.exec(schema);
+  assert.equal((await other("dashboard")).sessions.length, 0);
+  const { token, enrolled } = await lec("qr", { session });
+  assert.equal(enrolled, 1);
+  await student("checkin", { token });
+  await student("checkin", { token }, 409);
+  await student("qr", { session }, 403);
+  await lec("session.close", { session });
+  await student("absence", { session, reason: "test" }, 409);
+  const next = await open();
+  await lec("session.close", { session: next });
+  await student("absence", { session: next, reason: "test" });
+  await other("absence", { session: next, reason: "test" });
+  for (const r of (await lec("dashboard")).requests) {
+    if (r.student_id === student.id)
+      await lec("correct", {
+        session: next,
+        student: student.id,
+        status: "present",
+        reason: "verified",
+      });
+    await lec(
+      "absence.review",
+      { request: r.id, status: "approved" },
+      r.student_id === student.id ? 409 : 200,
+    );
+  }
+  await admin("withdraw", { student: student.id, module });
+  assert.equal((await student("dashboard")).report[0].hits, 2);
+  assert.equal((await other("dashboard")).report[0].total, 0);
+  assert.equal((await admin("dashboard", { term: "2026" })).report.length, 2);
+  await lec("followup", {
+    student: other.id,
+    module,
+    state: "Open",
+    note: "Discuss",
+  });
+  assert.equal((await student("dashboard")).notes.length, 0);
+  assert.equal((await lec("dashboard")).notes.length, 1);
+});
+test("v2 records survive migration, legacy rosters stay fixed on rerun", async (t) => {
+  const { PGlite } = require("@electric-sql/pglite");
+  const c = new PGlite();
+  t.after(() => c.close());
+  const schema = require("fs").readFileSync("db/schema.sql", "utf8");
+  await c.exec(schema.split("ALTER TABLE institutions")[0] + "COMMIT;");
+  await c.exec(`
+ INSERT INTO institutions(name) VALUES('Campus');
+ INSERT INTO users(institution_id,name,email,role,password_hash) SELECT id,'Tutor','a','lecturer','x' FROM institutions;
+ INSERT INTO users(institution_id,name,email,role,password_hash) SELECT id,'Student','b','student','x' FROM institutions;
+ INSERT INTO modules(institution_id,lecturer_id,code,title,term,department) SELECT institution_id,id,'ABC','Test','1','Arts' FROM users WHERE role='lecturer';
+ INSERT INTO enrolments SELECT m.id,u.id FROM modules m,users u WHERE u.role='student';
+ INSERT INTO class_sessions(module_id,label,ends_at,late_after,secret) SELECT id,'Day 1',now(),now(),'x' FROM modules;
+ INSERT INTO attendance SELECT s.id,e.student_id,'late' FROM class_sessions s,enrolments e;
+ `);
+  await c.exec(schema);
+  await c.exec(
+    "INSERT INTO users(institution_id,name,email,role,password_hash) SELECT id,'New','c','student','x' FROM institutions; INSERT INTO enrolments(module_id,student_id) SELECT m.id,u.id FROM modules m,users u WHERE u.email='c';",
+  );
+  await c.exec(schema);
+  assert.deepEqual(
+    (
+      await c.query(
+        "SELECT status,reconstructed FROM class_results r JOIN class_sessions s ON s.id=r.session_id",
+      )
+    ).rows,
+    [{ status: "late", reconstructed: true }],
+  );
+});
