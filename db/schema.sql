@@ -13,4 +13,32 @@ CREATE INDEX IF NOT EXISTS sessions_module_idx ON class_sessions(module_id,start
 CREATE INDEX IF NOT EXISTS enrolments_student_idx ON enrolments(student_id);
 CREATE INDEX IF NOT EXISTS auth_expiry_idx ON auth_sessions(expires_at);
 CREATE INDEX IF NOT EXISTS audit_institution_idx ON audit_logs(institution_id,created_at);
+
+ALTER TABLE institutions ADD COLUMN IF NOT EXISTS target int NOT NULL DEFAULT 75 CHECK(target BETWEEN 1 AND 100);
+ALTER TABLE enrolments ADD COLUMN IF NOT EXISTS joined_at timestamptz;
+ALTER TABLE enrolments ALTER COLUMN joined_at SET DEFAULT now();
+ALTER TABLE enrolments ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz;
+ALTER TABLE class_sessions ADD COLUMN IF NOT EXISTS reconstructed boolean NOT NULL DEFAULT true;
+ALTER TABLE class_sessions ALTER COLUMN reconstructed SET DEFAULT false;
+CREATE TABLE IF NOT EXISTS roster_members(session_id uuid REFERENCES class_sessions, student_id uuid REFERENCES users, PRIMARY KEY(session_id,student_id));
+CREATE INDEX IF NOT EXISTS roster_student ON roster_members(student_id,session_id);
+-- Only reconstruct pre-upgrade sessions once. Unknown dates remain null.
+CREATE TABLE IF NOT EXISTS revisions(version int PRIMARY KEY);
+WITH first_run AS (INSERT INTO revisions VALUES(3) ON CONFLICT DO NOTHING RETURNING version)
+INSERT INTO roster_members SELECT s.id,e.student_id FROM first_run,class_sessions s JOIN enrolments e ON e.module_id=s.module_id WHERE s.reconstructed
+UNION SELECT a.session_id,a.student_id FROM attendance a,first_run ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION capture_class() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ INSERT INTO roster_members SELECT NEW.id,student_id FROM enrolments WHERE module_id=NEW.module_id AND withdrawn_at IS NULL AND (joined_at IS NULL OR joined_at<=NEW.starts_at);
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS snapshot_class ON class_sessions;
+CREATE TRIGGER snapshot_class AFTER INSERT ON class_sessions FOR EACH ROW EXECUTE FUNCTION capture_class();
+CREATE TABLE IF NOT EXISTS timetable(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),module_id uuid REFERENCES modules NOT NULL,label text NOT NULL,room text NOT NULL,starts_at timestamptz NOT NULL,session_id uuid UNIQUE REFERENCES class_sessions);
+CREATE TABLE IF NOT EXISTS followups(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),module_id uuid REFERENCES modules NOT NULL,student_id uuid REFERENCES users NOT NULL,author uuid REFERENCES users NOT NULL,note text NOT NULL,state text NOT NULL CHECK(state IN ('Open','Resolved')),created_at timestamptz DEFAULT now());
+CREATE OR REPLACE VIEW class_results AS
+SELECT r.session_id,r.student_id,s.module_id,s.starts_at,
+s.closed_at IS NOT NULL OR s.ends_at<=now() AS finished,
+COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<=now() THEN 'absent' ELSE 'open' END) status
+FROM roster_members r JOIN class_sessions s ON s.id=r.session_id LEFT JOIN attendance a USING(session_id,student_id);
 COMMIT;

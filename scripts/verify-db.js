@@ -1,15 +1,234 @@
-const fs=require('node:fs');const {db}=require('../lib/db');const s=require('../lib/security');const assert=require('node:assert/strict');
-const expected=['institutions','users','login_limits','auth_sessions','modules','enrolments','class_sessions','attendance','absence_requests','audit_logs'];
-(async()=>{const pool=db();const current=(await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")).rows.map(r=>r.table_name);
-if(current.some(t=>!expected.includes(t)))throw Error('Unexpected tables in target database; refusing migration');
-await pool.query(fs.readFileSync('db/schema.sql','utf8'));
-const tables=(await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")).rows.map(r=>r.table_name);
-assert(expected.every(t=>tables.includes(t)));
-console.log('EdUTEND schema verified: '+expected.length+' tables');
-const c=await pool.connect();try{await c.query('BEGIN');const one=async(q,p)=>(await c.query(q,p)).rows[0];const i=await one("INSERT INTO institutions(name) VALUES('Integration test') RETURNING id");const h=await s.hashPassword(s.random());
-const user=async(role)=>one("INSERT INTO users(institution_id,email,name,role,password_hash,must_change) VALUES($1,$2,$3,$4,$5,false) RETURNING id",[i.id,s.random()+'@example.invalid',role,role,h]);const a=await user('admin'),l=await user('lecturer'),st=await user('student');
-const m=await one("INSERT INTO modules(institution_id,code,title,department,term,lecturer_id) VALUES($1,'TEST','Test module','Test','Test',$2) RETURNING id",[i.id,l.id]);
-await c.query('INSERT INTO enrolments VALUES($1,$2)',[m.id,st.id]);const secret=s.random();const cls=await one("INSERT INTO class_sessions(module_id,label,ends_at,late_after,secret) VALUES($1,'Test',now()+$2*interval '1 minute',now()+$3*interval '1 minute',$4) RETURNING id",[m.id,15,5,secret]);
-const token=s.qrToken(cls.id,secret);assert(s.verifyQR(token,cls.id,secret));const ins=await c.query("INSERT INTO attendance(session_id,student_id,status) VALUES($1,$2,'present') ON CONFLICT DO NOTHING RETURNING status",[cls.id,st.id]);assert.equal(ins.rowCount,1);const dup=await c.query("INSERT INTO attendance(session_id,student_id,status) VALUES($1,$2,'present') ON CONFLICT DO NOTHING RETURNING status",[cls.id,st.id]);assert.equal(dup.rowCount,0);
-await c.query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[s.digest(s.random()),st.id]);await c.query("INSERT INTO audit_logs(institution_id,actor_id,action,details) VALUES($1,$2,'integration.test','{}')",[i.id,a.id]);await c.query("INSERT INTO absence_requests(session_id,student_id,reason) VALUES($1,$2,'Test')",[cls.id,st.id]);console.log('Database integration verified: roles, module enrolment, session, QR, duplicate prevention, auth session, absence and audit; test rows rolled back');}finally{await c.query('ROLLBACK');c.release()}
-})().catch(e=>{console.error('EdUTEND database verification failed:',e.code||e.name);process.exitCode=1}).finally(()=>{if(process.env.DATABASE_URL)return db().end()});
+// Only run this entry point as a separate Node process. No credentials leave the database connection.
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const database = require("../lib/db");
+const security = require("../lib/security");
+const tables = [
+  "institutions",
+  "users",
+  "modules",
+  "enrolments",
+  "class_sessions",
+  "attendance",
+  "absence_requests",
+  "audit_logs",
+];
+const schema = fs
+  .readFileSync("db/schema.sql", "utf8")
+  .replace(/^BEGIN;/, "")
+  .replace(/COMMIT;\s*$/, "");
+async function rehearsal(c) {
+  const pool = database.db,
+    tx = database.tx;
+  const path = require.resolve("../api");
+  const previous = require.cache[path];
+  delete require.cache[path];
+  database.db = () => c;
+  database.tx = async (fn) => {
+    await c.query("SAVEPOINT role_action");
+    try {
+      const result = await fn(c);
+      await c.query("RELEASE SAVEPOINT role_action");
+      return result;
+    } catch (error) {
+      await c.query("ROLLBACK TO SAVEPOINT role_action");
+      throw error;
+    }
+  };
+  try {
+    const handler = require("../api");
+    const institution = (
+      await c.query(
+        "INSERT INTO institutions(name) VALUES('Temporary verification') RETURNING id",
+      )
+    ).rows[0].id;
+    async function client(role) {
+      const email = security.random() + "@example.invalid",
+        password = security.random();
+      const user = (
+        await c.query(
+          "INSERT INTO users(institution_id,email,name,role,password_hash,must_change) VALUES($1,$2,$3,$3,$4,false) RETURNING id",
+          [institution, email, role, await security.hashPassword(password)],
+        )
+      ).rows[0];
+      let cookie = "";
+      const call = async (action, fields = {}, expected = 200) => {
+        let status, body;
+        await handler(
+          {
+            method: "POST",
+            headers: {
+              cookie,
+              host: "test.invalid",
+              origin: "https://test.invalid",
+              "content-type": "application/json",
+            },
+            body: { action, ...fields },
+          },
+          {
+            setHeader(k, v) {
+              if (k === "Set-Cookie") cookie = v.split(";")[0];
+            },
+            status(n) {
+              status = n;
+              return this;
+            },
+            json(v) {
+              body = v;
+            },
+          },
+        );
+        assert.equal(status, expected, action + " verification failed");
+        return body;
+      };
+      await call("login", { email, password });
+      assert.equal((await call("me")).role, role);
+      return Object.assign(call, { id: user.id });
+    }
+    const admin = await client("admin"),
+      staff = await client("lecturer"),
+      student = await client("student");
+    const { id: module } = await admin("module.create", {
+      lecturer: staff.id,
+      code: "QA",
+      title: "Check",
+      department: "QA",
+      term: "QA",
+    });
+    await admin("enrol", { module, student: student.id });
+    const { id: session } = await staff("session.create", {
+      module,
+      label: "Verification",
+      minutes: 30,
+      late: 10,
+    });
+    await student("qr", { session }, 403);
+    const { token } = await staff("qr", { session });
+    await student("checkin", { token });
+    await student("checkin", { token }, 409);
+    await staff("session.close", { session });
+    await student("absence", { session, reason: "check" }, 409);
+    assert.equal((await staff("roster", { session })).roster.length, 1);
+    for (const call of [admin, staff, student]) {
+      const result = await call("dashboard");
+      assert.equal(result.report.length, 1);
+      assert.equal(result.report[0].hits, 1);
+      await call("logout");
+    }
+    return institution;
+  } finally {
+    database.db = pool;
+    database.tx = tx;
+    delete require.cache[path];
+    if (previous) require.cache[path] = previous;
+  }
+}
+async function release(c, exec = (sql) => c.query(sql)) {
+  await c.query("BEGIN");
+  try {
+    await exec(
+      "SET LOCAL lock_timeout = '4s'; SET LOCAL statement_timeout = '30s'; SET LOCAL search_path=public",
+    );
+    await c.query("SELECT pg_advisory_xact_lock(318093)");
+    const found = (
+      await c.query(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
+      )
+    ).rows.map((x) => x.table_name);
+    const installed =
+      found.includes("revisions") &&
+      (await c.query("SELECT 1 FROM revisions WHERE version=3")).rows.length >
+        0;
+    if (!installed) {
+      assert.ok(
+        tables.every((t) => found.includes(t)) &&
+          found.every((t) =>
+            [...tables, "login_limits", "auth_sessions"].includes(t),
+          ),
+        "Expected a dedicated EdUTEND v2 database",
+      );
+      await c.query(
+        "LOCK TABLE " + tables.join(",") + " IN SHARE ROW EXCLUSIVE MODE",
+      );
+      await exec(
+        "CREATE SCHEMA edutend_before_v3; REVOKE ALL ON SCHEMA edutend_before_v3 FROM PUBLIC",
+      );
+      for (const t of tables) {
+        await c.query(
+          "CREATE TABLE edutend_before_v3." + t + " AS TABLE public." + t,
+        );
+        await c.query("REVOKE ALL ON edutend_before_v3." + t + " FROM PUBLIC");
+      }
+      await exec(schema);
+      for (const t of tables) {
+        const key = ["enrolments", "attendance"].includes(t)
+          ? t === "enrolments"
+            ? "module_id,student_id"
+            : "session_id,student_id"
+          : "id";
+        const different = await c.query(
+          "SELECT 1 FROM edutend_before_v3." +
+            t +
+            " old FULL JOIN public." +
+            t +
+            " fresh USING (" +
+            key +
+            ") WHERE old IS NULL OR fresh IS NULL OR NOT (to_jsonb(fresh) @> to_jsonb(old)) LIMIT 1",
+        );
+        assert.equal(different.rows.length, 0, "Legacy data mismatch in " + t);
+      }
+      const missing = await c.query(
+        "SELECT session_id,student_id FROM attendance EXCEPT SELECT session_id,student_id FROM roster_members LIMIT 1",
+      );
+      assert.equal(missing.rows.length, 0);
+    }
+    const history = await c.query(
+      "SELECT EXISTS(SELECT FROM class_sessions WHERE reconstructed) AS legacy",
+    );
+    await c.query("SAVEPOINT smoke");
+    const tenant = await rehearsal(c);
+    await c.query("ROLLBACK TO SAVEPOINT smoke");
+    assert.equal(
+      (await c.query("SELECT 1 FROM institutions WHERE id=$1", [tenant])).rows
+        .length,
+      0,
+    );
+    await c.query("COMMIT");
+    return { installed, legacy: history.rows[0].legacy };
+  } catch (error) {
+    await c.query("ROLLBACK");
+    throw error;
+  }
+}
+async function main() {
+  const pool = database.db();
+  try {
+    const client = await pool.connect();
+    try {
+      const result = await release(client);
+      console.log(
+        result.installed
+          ? "EdUTEND v3 already installed"
+          : "EdUTEND v3 snapshot and migration verified",
+      );
+      console.log(
+        "EdUTEND authenticated admin, lecturer and student checks passed; test changes rolled back",
+      );
+      console.log(
+        result.legacy
+          ? "EdUTEND historical roster review needed"
+          : "EdUTEND no reconstructed rosters",
+      );
+    } finally {
+      client.release();
+    }
+  } finally {
+    await pool.end();
+  }
+}
+module.exports = { release };
+if (require.main === module)
+  main().catch((error) => {
+    console.error("EdUTEND release stopped", error.code || error.name);
+    process.exitCode = 1;
+  });

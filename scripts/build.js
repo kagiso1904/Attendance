@@ -1,1 +1,25 @@
-const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');fs.mkdirSync('public/vendor',{recursive:true});fs.copyFileSync(require.resolve('jsqr/dist/jsQR.js'),'public/vendor/jsqr.js');for(const d of ['api','lib','scripts','public'])for(const name of fs.readdirSync(d)){if(name.endsWith('.js'))cp.execFileSync(process.execPath,['--check',path.join(d,name)],{stdio:'inherit'})}cp.execFileSync(process.execPath,['--test'],{stdio:'inherit'});console.log('EdUTEND build verified');
+require("fs").mkdirSync("public/vendor", { recursive: true });
+require("fs").copyFileSync(
+  "node_modules/fflate/umd/index.js",
+  "public/vendor/zip.js",
+);
+const fs = require("node:fs"),
+  path = require("node:path"),
+  cp = require("node:child_process");
+fs.mkdirSync("public/vendor", { recursive: true });
+fs.copyFileSync(require.resolve("jsqr/dist/jsQR.js"), "public/vendor/jsqr.js");
+for (const d of ["api", "lib", "scripts", "public"])
+  for (const name of fs.readdirSync(d)) {
+    if (name.endsWith(".js"))
+      cp.execFileSync(process.execPath, ["--check", path.join(d, name)], {
+        stdio: "inherit",
+      });
+  }
+cp.execFileSync(process.execPath, ["--test"], { stdio: "inherit" });
+console.log("EdUTEND build verified");
+// Preview builds never use institutional credentials.
+if (process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production") {
+  cp.execFileSync(process.execPath, ["scripts/verify-db.js"], {
+    stdio: "inherit",
+  });
+}

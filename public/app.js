@@ -1,21 +1,1217 @@
-const app=document.querySelector('#app'),notice=document.querySelector('#notice'),identity=document.querySelector('#identity');let me,data,qrTimer,refreshTimer,stream,scanFrame,activeSession,qrBusy=false,noticeTimer;const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const date=x=>new Date(x).toLocaleString('en-ZA',{dateStyle:'medium',timeStyle:'short'});const msg=t=>{notice.textContent=t;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.textContent='',6000)};async function api(action,body={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}const opt=(list,fn)=>list.map(x=>'<option value="'+e(x.id)+'">'+e(fn(x))+'</option>').join('');const field=(label,name,type='text',extra='')=>'<label>'+e(label)+'<input name="'+name+'" type="'+type+'" required '+extra+'></label>';const select=(label,name,options)=>'<label>'+e(label)+'<select name="'+name+'" required><option value="">Choose…</option>'+options+'</select></label>';const form=(id,html,label)=>'<form data-action="'+id+'">'+html+'<button>'+label+'</button></form>';const table=(head,body)=>'<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+e(x)+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table></div>';const cell=x=>'<td>'+e(x)+'</td>';const panel=(title,body,wide=false)=>'<section class="panel '+(wide?'wide':'')+'"><h3>'+e(title)+'</h3>'+body+'</section>';const button=(action,id,label)=>'<button class="secondary" data-click="'+action+'" data-id="'+e(id)+'">'+e(label)+'</button>';const blank='<p class="muted">No records yet.</p>';
-function stopCamera(){cancelAnimationFrame(scanFrame);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
-function stopQr(){clearInterval(qrTimer);activeSession=null}
-async function load(){me=await api('me');identity.innerHTML='<span>'+e(me.name)+' · '+e(me.role)+'</span><button class="secondary" data-click="logout">Sign out</button>';if(me.must_change){app.className='dashboard';app.innerHTML=panel('Set a new password',form('password',field('Initial password','current','password')+field('New password (12+ characters)','password','password','minlength="12" maxlength="128" autocomplete="new-password"'),'Update password'));return}data=await api('dashboard');render()}
-function render(){stopCamera();stopQr();app.className='dashboard';const admin=me.role==='admin',staff=me.role!=='student',sessions=data.sessions,modules=data.modules;const closed=sessions.filter(s=>s.closed_at||new Date(s.ends_at)<=new Date());const attended=me.role==='student'?closed.filter(s=>['present','late'].includes(s.my_status)).length:closed.reduce((a,s)=>a+s.attended,0);const denominator=me.role==='student'?closed.filter(s=>s.my_status!=='excused').length:closed.reduce((a,s)=>a+s.enrolled,0);let html='<div class="topline"><div><p class="eyebrow">'+e(me.institution)+' / '+e(me.role.toUpperCase())+'</p><h2>Welcome, '+e(me.name)+'</h2></div><button class="secondary" data-click="refresh">Refresh dashboard</button></div><div class="metrics"><div class="metric">Academic modules<strong>'+modules.length+'</strong></div><div class="metric">Recent sessions<strong>'+sessions.length+'</strong></div><div class="metric">Recent attendance<strong>'+(denominator?Math.round(attended/denominator*100)+'%':'—')+'</strong></div></div><div class="grid">';
-if(admin){const people=data.users;html+=panel('Register a user',form('user.create',field('Full name','name')+field('Email','email','email')+select('Role','role','<option>student</option><option>lecturer</option><option>admin</option>')+field('Initial password (12+ characters)','password','password','minlength="12" maxlength="128"'),'Create account'));html+=panel('Create academic module',form('module.create',field('Module code','code')+field('Module title','title')+field('Department','department')+field('Academic term','term')+select('Lecturer','lecturer',opt(people.filter(p=>p.role==='lecturer'),p=>p.name+' · '+p.email)),'Create module'));html+=panel('Enrol student',form('enrol',select('Module','module',opt(modules,m=>m.code+' · '+m.title))+select('Student','student',opt(people.filter(p=>p.role==='student'),p=>p.name+' · '+p.email)),'Enrol student'));html+=panel('Registered users',people.length?table(['Name','Email','Role'],people.map(p=>'<tr>'+cell(p.name)+cell(p.email)+cell(p.role)+'</tr>')):blank)}
-if(staff)html+=panel('Open attendance session',form('session.create',select('Module','module',opt(modules,m=>m.code+' · '+m.title))+field('Session title','label')+field('Duration in minutes','minutes','number','min="1" max="240" value="15"')+field('Late after (minutes)','late','number','min="0" max="240" value="5"'),'Open session'));
-else html+=panel('Check in to class','<p>Scan the rotating QR displayed by your lecturer or paste its current code.</p><div class="actions"><button data-click="camera">Scan QR using camera</button></div><div id="camera"></div>'+form('checkin',field('Attendance code','token'),'Submit attendance'));
-html+=panel('Academic modules',modules.length?table(['Code','Module','Term','Lecturer'],modules.map(m=>'<tr>'+cell(m.code)+cell(m.title)+cell(m.term)+cell(m.lecturer)+'</tr>')):blank);
-html+=panel('Attendance sessions',sessions.length?table(['Module','Session','Date','Status','Actions'],sessions.map(s=>{const open=!s.closed_at&&new Date(s.ends_at)>new Date();return '<tr>'+cell(s.code)+cell(s.label)+cell(date(s.starts_at))+cell(staff?(open?'Open':'Closed')+' · '+s.attended+'/'+s.enrolled:s.my_status)+'<td>'+(staff?(open?button('qr',s.id,'QR')+button('session.close',s.id,'Close'):'')+button('roster',s.id,'Roster'):button('absence',s.id,'Request absence'))+'</td></tr>'})):blank,true);
-html+='<section class="panel wide" id="detail" hidden></section>';html+=panel('Absence requests',data.requests.length?table(['Student','Module','Reason','Status','Action'],data.requests.map(r=>'<tr>'+cell(r.student)+cell(r.code)+cell(r.reason)+cell(r.status)+'<td>'+(staff&&r.status==='pending'?button('approve',r.id,'Approve')+button('reject',r.id,'Reject'):'')+'</td></tr>')):blank,true);
-if(admin)html+=panel('Audit trail',data.logs.length?table(['Actor','Action','Time'],data.logs.map(l=>'<tr>'+cell(l.actor)+cell(l.action)+cell(date(l.created_at))+'</tr>')):blank,true);
-html+=panel('Account settings',form('password',field('Current password','current','password')+field('New password','password','password','minlength="12" maxlength="128"'),'Change password'));html+='</div>';app.innerHTML=html}
-function detail(html){const d=document.querySelector('#detail');d.hidden=false;d.innerHTML=html;d.scrollIntoView({behavior:'smooth',block:'start'});return d}
-async function showQR(id){stopQr();activeSession=id;detail('<h3>Live attendance QR</h3><p>Code rotates every 30 seconds. Keep this screen open.</p><img id="qrimage" alt="Attendance QR code"><p><code id="qrcode"></code></p><p id="countdown" role="status"></p>');const update=async()=>{if(qrBusy)return;qrBusy=true;try{const q=await api('qr',{session:id});if(activeSession!==id)return;document.querySelector('#qrimage').src=q.image;document.querySelector('#qrcode').textContent=q.token;document.querySelector('#countdown').textContent='Refresh in '+q.expires_in+' seconds'}catch(err){if(activeSession===id){stopQr();msg(err.message)}}finally{qrBusy=false}};await update();if(activeSession===id)qrTimer=setInterval(update,3000)}
-async function roster(id){stopQr();const {roster:r}=await api('roster',{session:id});detail('<div class="topline"><h3>Session roster</h3><div class="actions">'+button('roster',id,'Refresh')+button('csv',id,'Export CSV')+'</div></div>'+table(['Student','Email','Status'],r.map(p=>'<tr>'+cell(p.name)+cell(p.email)+cell(p.status)+'</tr>'))+form('correct','<input type="hidden" name="session" value="'+e(id)+'">'+select('Student','student',opt(r,p=>p.name+' · '+p.email))+select('Status','status',['present','late','absent','excused'].map(x=>'<option>'+x+'</option>').join(''))+field('Reason','reason','text','maxlength="500"'),'Save audited correction'))}
-async function camera(){stopCamera();const area=document.querySelector('#camera');if(!navigator.mediaDevices?.getUserMedia||!window.jsQR)throw Error('Camera scanning unavailable; paste the current code instead');area.innerHTML='<video autoplay muted playsinline></video>';const video=area.querySelector('video');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});video.srcObject=stream;await video.play();const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});let previous=0;const tick=async t=>{if(!stream)return;if(video.readyState>=2&&t-previous>200){previous=t;canvas.width=Math.min(video.videoWidth,640);canvas.height=Math.round(video.videoHeight*canvas.width/video.videoWidth);ctx.drawImage(video,0,0,canvas.width,canvas.height);const image=ctx.getImageData(0,0,canvas.width,canvas.height);const q=window.jsQR(image.data,image.width,image.height);if(q){stopCamera();area.textContent='QR detected';try{const r=await api('checkin',{token:q.data});msg('Attendance recorded: '+r.status);await load()}catch(err){msg(err.message)}return}}scanFrame=requestAnimationFrame(tick)};scanFrame=requestAnimationFrame(tick)}
-function csvValue(v){let t=String(v??'');if(/^[\s]*[=+\-@]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'}
-document.addEventListener('submit',async ev=>{const target=ev.target;if(target.id!=='login'&&!target.dataset.action)return;ev.preventDefault();const btn=target.querySelector('button');btn.disabled=true;try{const b=Object.fromEntries(new FormData(target));const action=target.id==='login'?'login':target.dataset.action;const r=await api(action,b);msg(action==='checkin'?'Attendance recorded: '+r.status:'Saved successfully');await load();if(action==='session.create')await showQR(r.id);if(action==='correct')await roster(b.session)}catch(err){msg(err.message)}finally{btn.disabled=false}});
-document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-click]');if(!b)return;const action=b.dataset.click,id=b.dataset.id;b.disabled=true;try{if(action==='logout'){await api('logout');location.reload()}else if(action==='refresh')await load();else if(action==='qr')await showQR(id);else if(action==='roster')await roster(id);else if(action==='camera')await camera();else if(action==='session.close'){if(confirm('Close this attendance session?')){await api(action,{session:id});await load();msg('Session closed')}}else if(action==='absence'){detail('<h3>Request an excused absence</h3>'+form('absence','<input type="hidden" name="session" value="'+e(id)+'">'+field('Reason','reason','text','maxlength="500"'),'Submit request'))}else if(action==='approve'||action==='reject'){await api('absence.review',{request:id,status:action==='approve'?'approved':'rejected'});await load();msg('Decision saved')}else if(action==='csv'){const {roster:r}=await api('roster',{session:id});const blob=new Blob([['Name,Email,Status',...r.map(x=>[x.name,x.email,x.status].map(csvValue).join(','))].join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='attendance-'+id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}catch(err){msg(err.message)}finally{b.disabled=false}});
-window.addEventListener('pagehide',()=>{stopCamera();stopQr()});fetch('/api').then(async r=>{const h=document.querySelector('#health');if(h)h.textContent=r.ok?'Attendance service online':'Service setup pending — contact administrator';if(!r.ok)return;const info=await r.json();const login=document.querySelector('.login');if(info.setupAvailable&&login){login.insertAdjacentHTML('beforeend','<hr><h3>First administrator setup</h3><p class="muted">Use your one-time setup code to register the first institution and administrator. No public registration is available.</p>'+form('setup',field('Setup code','setup_code','password')+field('Institution name','institution')+field('Administrator name','name')+field('Email','email','email')+field('Choose password (12+ characters)','password','password','minlength="12" maxlength="128" autocomplete="new-password"'),'Activate institution'))}}).catch(()=>{const h=document.querySelector('#health');if(h)h.textContent='Service unavailable'});load().catch(()=>{});
+const app = document.querySelector("#app"),
+  notice = document.querySelector("#notice"),
+  identity = document.querySelector("#identity");
+let me,
+  data,
+  qrTimer,
+  refreshTimer,
+  stream,
+  scanFrame,
+  activeSession,
+  qrBusy = false,
+  noticeTimer;
+const e = (x) =>
+  String(x ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const date = (x) =>
+  new Date(x).toLocaleString("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+const msg = (t) => {
+  notice.textContent = t;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (notice.textContent = ""), 6000);
+};
+async function api(action, body = {}) {
+  if (demo) return practice(action, body);
+  const r = await fetch("/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, ...body }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw Error(j.error || "Request failed");
+  return j;
+}
+const opt = (list, fn) =>
+  list
+    .map((x) => '<option value="' + e(x.id) + '">' + e(fn(x)) + "</option>")
+    .join("");
+const field = (label, name, type = "text", extra = "") =>
+  "<label>" +
+  e(label) +
+  '<input name="' +
+  name +
+  '" type="' +
+  type +
+  '" required ' +
+  extra +
+  "></label>";
+const select = (label, name, options) =>
+  "<label>" +
+  e(label) +
+  '<select name="' +
+  name +
+  '" required><option value="">Choose…</option>' +
+  options +
+  "</select></label>";
+const form = (id, html, label) =>
+  '<form data-action="' +
+  id +
+  '">' +
+  html +
+  "<button>" +
+  label +
+  "</button></form>";
+const table = (head, body) =>
+  '<div class="scroll"><table><thead><tr>' +
+  head.map((x) => "<th>" + e(x) + "</th>").join("") +
+  "</tr></thead><tbody>" +
+  body.join("") +
+  "</tbody></table></div>";
+const cell = (x) => "<td>" + e(x) + "</td>";
+const panel = (title, body, wide = false) =>
+  '<section class="panel ' +
+  (wide ? "wide" : "") +
+  '"><h2>' +
+  e(title) +
+  "</h2>" +
+  body +
+  "</section>";
+const button = (action, id, label) =>
+  '<button class="secondary" data-click="' +
+  action +
+  '" data-id="' +
+  e(id) +
+  '">' +
+  e(label) +
+  "</button>";
+const blank = '<p class="muted">No records yet.</p>';
+function stopCamera() {
+  cancelAnimationFrame(scanFrame);
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+}
+function stopQr() {
+  clearTimeout(qrTimer);
+  clearInterval(hallTick);
+  activeSession = null;
+}
+async function load() {
+  me = await api("me");
+  identity.innerHTML =
+    "<span>" +
+    e(me.name) +
+    " · " +
+    e(me.role) +
+    '</span><button class="secondary" data-click="logout">Sign out</button>';
+  if (me.must_change) {
+    app.className = "dashboard";
+    app.innerHTML = panel(
+      "Set a new password",
+      form(
+        "password",
+        field("Initial password", "current", "password") +
+          field(
+            "New password (12+ characters)",
+            "password",
+            "password",
+            'minlength="12" maxlength="128" autocomplete="new-password"',
+          ),
+        "Update password",
+      ),
+    );
+    return;
+  }
+  data = await api("dashboard", filters);
+  render();
+}
+let tab = "Overview",
+  filters = {},
+  reportType = "Module",
+  hallTick;
+const demo = new URLSearchParams(location.search).get("demo");
+const percent = (h, t) => (t ? Math.round((h * 100) / t) + "%" : "—");
+const hidden = (n, v) =>
+  '<input type="hidden" name="' + n + '" value="' + e(v) + '">';
+const rollup = (list, key) =>
+  Array.from(
+    list
+      .reduce((map, r) => {
+        const k = r[key],
+          v = map.get(k) || { name: k, hits: 0, total: 0, excused: 0 };
+        for (const n of ["hits", "total", "excused"]) v[n] += r[n];
+        return map.set(k, v);
+      }, new Map())
+      .values(),
+  );
+const pager = (k) =>
+  '<div class="actions pages">' +
+  (filters[k] ? button("prev", k, "Previous") : "") +
+  " Page " +
+  ((filters[k] || 0) + 1) +
+  (data[k].length > 25 ? button("next", k, "Next") : "") +
+  "</div>";
+const choices = (arr, value) =>
+  arr
+    .map(
+      (x) =>
+        "<option " + (x === value ? "selected" : "") + ">" + e(x) + "</option>",
+    )
+    .join("");
+function render() {
+  stopCamera();
+  stopQr();
+  app.className = "dashboard";
+  const admin = me.role === "admin",
+    staff = me.role !== "student",
+    sessions = data.sessions.slice(0, 25),
+    modules = data.modules;
+  const tabs = [
+    "Overview",
+    "Attendance",
+    "Timetable",
+    "Requests",
+    ...(staff ? ["Support"] : []),
+    "Reports",
+    ...(admin ? ["Directory", "Audit"] : []),
+    "Settings",
+  ];
+  const rows = data.report,
+    tot = rollup(rows, "all")[0] || {},
+    risk = rows.filter(
+      (r) => r.needed !== 0 || r.missed >= 3 || r.late >= 3 || r.declining,
+    );
+  const pick = select(
+    "Module",
+    "module",
+    opt(modules, (m) => m.code + " · " + m.term),
+  );
+  let html =
+    '<aside><p class="eyebrow">' +
+    e(me.role) +
+    "</p><nav>" +
+    tabs
+      .map(
+        (t) =>
+          '<button data-click="tab" data-id="' +
+          t +
+          '" aria-current="' +
+          (tab === t ? "page" : "false") +
+          '">' +
+          t +
+          "</button>",
+      )
+      .join("") +
+    "</nav></aside><article>" +
+    (demo
+      ? '<p class="demo">Practice workspace · Fictional data · Use DEMO to check in · Reload to reset</p>'
+      : "") +
+    '<div class="topline"><div><p class="eyebrow">' +
+    e(me.institution) +
+    '</p><h1 tabindex="-1">' +
+    tab +
+    '</h1></div><div class="actions"><label>Academic term<select id="term"><option value="">All terms</option>' +
+    choices(
+      data.terms.map((t) => t.term),
+      filters.term,
+    ) +
+    "</select></label>" +
+    button("refresh", "", "Refresh") +
+    '</div></div><div class="grid">';
+  if (tab === "Overview") {
+    if (data.activity.legacy)
+      html +=
+        '<p class="wide demo">' +
+        data.activity.legacy +
+        " historical rosters reconstructed from enrolment data. Check records before using percentages.</p>";
+    html +=
+      '<div class="actions wide">' +
+      button("tab", "Attendance", data.activity.active + " active classes") +
+      button("tab", "Requests", data.pending + " pending requests") +
+      (risk.length
+        ? button(
+            "tab",
+            staff ? "Support" : "Reports",
+            staff ? "Review flags" : "Check your progress",
+          )
+        : "") +
+      "</div>";
+
+    html +=
+      '<div class="metrics wide"><div class="metric">Attendance<strong>' +
+      percent(tot.hits, tot.total) +
+      "</strong>Target " +
+      data.target +
+      '%</div><div class="metric">Modules<strong>' +
+      modules.length +
+      "</strong>" +
+      e(filters.term || "All terms") +
+      '</div><div class="metric">' +
+      (staff ? "Review flags" : "Below target or flagged") +
+      "<strong>" +
+      risk.length +
+      "</strong>Student–module pairs</div></div>";
+    html += panel(
+      staff ? "Upcoming teaching" : "Your next class",
+      "<p>" +
+        e(
+          data.schedule
+            .filter((s) => new Date(s.starts_at) > new Date())
+            .map(
+              (s) => s.code + " · " + date(s.starts_at) + " · " + s.room,
+            )[0] || "No upcoming classes scheduled.",
+        ) +
+        "</p>" +
+        button("tab", "Attendance", staff ? "Open attendance" : "Check in") +
+        button("tab", "Timetable", "Timetable"),
+    );
+    html += panel(
+      "Monthly attendance",
+      data.trends
+        .slice(-6)
+        .map(
+          (t) =>
+            '<div class="bar">' +
+            e(t.month) +
+            '<progress max="' +
+            (t.total || 1) +
+            '" value="' +
+            t.hits +
+            '" aria-label="' +
+            e(t.month) +
+            '"></progress>' +
+            percent(t.hits, t.total) +
+            "</div>",
+        )
+        .join("") || blank,
+    );
+    if (admin && data.workload.length)
+      html += panel(
+        "Lecturer workload",
+        table(
+          ["Lecturer", "Sessions opened"],
+          data.workload.map(
+            (r) => "<tr>" + cell(r.lecturer) + cell(r.classes) + "</tr>",
+          ),
+        ),
+        true,
+      );
+    const summary = staff ? rollup(rows, "department") : rows;
+    html += panel(
+      staff ? "Departments" : "Attendance recovery",
+      summary.length
+        ? table(
+            [
+              staff ? "Department" : "Module",
+              "Attended",
+              "Rate",
+              staff ? "Excused" : "Consecutive classes needed",
+            ],
+            summary.map(
+              (r) =>
+                "<tr>" +
+                [
+                  r.name || r.code,
+                  r.hits + " / " + r.total,
+                  percent(r.hits, r.total),
+                  staff ? r.excused : (r.needed ?? "Cannot reach 100%"),
+                ]
+                  .map(cell)
+                  .join("") +
+                "</tr>",
+            ),
+          ) +
+            '<p class="muted">Closed classes only. Late counts as attended. Excused classes are excluded. ' +
+            (staff ? "" : "Recovery assumes you attend each future class.") +
+            "</p>"
+        : blank,
+      true,
+    );
+    if (rows.length)
+      html += panel(
+        "Last 12 classes · oldest first",
+        rows
+          .slice(0, 12)
+          .map(
+            (r) =>
+              '<div class="heat">' +
+              e(r.code + " · " + r.student) +
+              "<span>" +
+              r.recent
+                .split(",")
+                .map(
+                  (s) =>
+                    '<b class="' +
+                    e(s) +
+                    '" title="' +
+                    e(s) +
+                    '">' +
+                    e(s[0].toUpperCase()) +
+                    "</b>",
+                )
+                .join("") +
+              "</span></div>",
+          )
+          .join("") +
+          "<small>P Present · L Late · A Absent · E Excused</small>",
+        true,
+      );
+  }
+  if (tab === "Timetable") {
+    if (!staff) {
+      const days = Object.groupBy(sessions, (s) =>
+        new Date(s.starts_at).toLocaleDateString("en-ZA", {
+          timeZone: "Africa/Johannesburg",
+          dateStyle: "medium",
+        }),
+      );
+      html +=
+        panel(
+          "Attendance calendar · current history page",
+          Object.entries(days)
+            .map(
+              ([day, list]) =>
+                "<p><strong>" +
+                e(day) +
+                "</strong> · " +
+                list.map((s) => e(s.code + " / " + s.my_status)).join(" · ") +
+                "</p>",
+            )
+            .join("") || blank,
+          true,
+        ) + pager("sessions");
+    }
+
+    html += panel(
+      "Academic calendar",
+      data.schedule.length
+        ? table(
+            ["Module", "Scheduled", "Class", "Room", ""],
+            data.schedule.map(
+              (t) =>
+                "<tr>" +
+                [t.code, date(t.starts_at), t.label, t.room]
+                  .map(cell)
+                  .join("") +
+                "<td>" +
+                (staff ? button("start", t.id, "Start class") : "") +
+                "</td></tr>",
+            ),
+          )
+        : blank,
+      true,
+    );
+    if (staff)
+      html += panel(
+        "Schedule class",
+        form(
+          "schedule",
+          pick +
+            field("Title", "label") +
+            field("Venue", "room") +
+            field("Start · South African time", "start", "datetime-local"),
+          "Schedule",
+        ),
+      );
+    else
+      html += panel(
+        "Offline timetable",
+        "<p>Keep this timetable on this device until sign out. Only use a private device.</p>" +
+          button("offline", "", "Save timetable"),
+      );
+  }
+  if (tab === "Support") {
+    html += panel(
+      "Students to review",
+      "<p>Below target, three consecutive absences, three late arrivals in five classes or a drop of at least two attendances across two five-class periods without excusals. Review context before contacting a student.</p>" +
+        table(
+          [
+            "Student",
+            "Module",
+            "Rate",
+            "Missed of 3",
+            "Late of 5",
+            "Decline",
+            "",
+          ],
+          risk.map(
+            (r) =>
+              "<tr>" +
+              [
+                r.student,
+                r.code,
+                percent(r.hits, r.total),
+                r.missed,
+                r.late,
+                r.declining ? "Yes" : "No",
+              ]
+                .map(cell)
+                .join("") +
+              "<td>" +
+              button("note", rows.indexOf(r), "Follow up") +
+              "</td></tr>",
+          ),
+        ),
+      true,
+    );
+    html += panel(
+      "Intervention history",
+      table(
+        ["Student", "Module", "Date", "Note", "State", ""],
+        data.notes.map(
+          (n) =>
+            "<tr>" +
+            [n.student, n.code, date(n.created_at), n.note, n.state]
+              .map(cell)
+              .join("") +
+            "<td>" +
+            button(
+              "note",
+              rows.findIndex(
+                (r) =>
+                  r.module_id === n.module_id && r.student_id === n.student_id,
+              ),
+              "Update",
+            ) +
+            "</td></tr>",
+        ),
+      ),
+      true,
+    );
+  }
+  if (tab === "Reports") html += reports();
+  if (tab === "Directory") {
+    html += panel(
+      "Find accounts",
+      "<p>Search by name or email to populate the choices below.</p>" +
+        form(
+          "search",
+          field(
+            "Student or lecturer",
+            "search",
+            "search",
+            'value="' + e(filters.search) + '"',
+          ).replace("required", ""),
+          "Find",
+        ) +
+        pager("users"),
+    );
+    html += panel(
+      "Import new students",
+      form(
+        "import",
+        pick +
+          '<label>Paste up to 25 tab-separated rows from a spreadsheet. Use name, email and a unique temporary password (12–128 characters), without headers.<textarea name="records" rows="4" required></textarea></label>',
+        "Create and enrol",
+      ),
+    );
+    html += panel(
+      "Withdraw student",
+      form(
+        "withdraw",
+        pick +
+          select(
+            "Student",
+            "student",
+            opt(
+              data.users.filter((p) => p.role === "student"),
+              (p) => p.name + " · " + p.email,
+            ),
+          ),
+        "End enrolment",
+      ),
+    );
+  }
+  if (tab === "Directory")
+    if (admin) {
+      const people = data.users.slice(0, 25);
+      html += panel(
+        "Register a user",
+        form(
+          "user.create",
+          field("Full name", "name") +
+            field("Email", "email", "email") +
+            select(
+              "Role",
+              "role",
+              "<option>student</option><option>lecturer</option><option>admin</option>",
+            ) +
+            field(
+              "Initial password (12+ characters)",
+              "password",
+              "password",
+              'minlength="12" maxlength="128"',
+            ),
+          "Create account",
+        ),
+      );
+      html += panel(
+        "Create academic module",
+        form(
+          "module.create",
+          field("Module code", "code") +
+            field("Module title", "title") +
+            field("Department", "department") +
+            field("Academic term", "term") +
+            select(
+              "Lecturer",
+              "lecturer",
+              opt(
+                people.filter((p) => p.role === "lecturer"),
+                (p) => p.name + " · " + p.email,
+              ),
+            ),
+          "Create module",
+        ),
+      );
+      html += panel(
+        "Enrol student",
+        form(
+          "enrol",
+          select(
+            "Module",
+            "module",
+            opt(modules, (m) => m.code + " · " + m.title),
+          ) +
+            select(
+              "Student",
+              "student",
+              opt(
+                people.filter((p) => p.role === "student"),
+                (p) => p.name + " · " + p.email,
+              ),
+            ),
+          "Enrol student",
+        ),
+      );
+      html += panel(
+        "Registered users",
+        people.length
+          ? table(
+              ["Name", "Email", "Role"],
+              people.map(
+                (p) =>
+                  "<tr>" +
+                  cell(p.name) +
+                  cell(p.email) +
+                  cell(p.role) +
+                  "</tr>",
+              ),
+            )
+          : blank,
+      );
+    }
+  if (tab === "Attendance") {
+    if (staff)
+      html += panel(
+        "Open attendance session",
+        form(
+          "session.create",
+          select(
+            "Module",
+            "module",
+            opt(modules, (m) => m.code + " · " + m.title),
+          ) +
+            field("Session title", "label") +
+            field(
+              "Duration in minutes",
+              "minutes",
+              "number",
+              'min="1" max="240" value="15"',
+            ) +
+            field(
+              "Late after (minutes)",
+              "late",
+              "number",
+              'min="0" max="240" value="5"',
+            ),
+          "Open session",
+        ),
+      );
+    else
+      html += panel(
+        "Check in to class",
+        '<p>Scan the rotating QR displayed by your lecturer or paste its current code.</p><div class="actions"><button data-click="camera">Scan QR using camera</button></div><div id="camera"></div>' +
+          form(
+            "checkin",
+            field("Attendance code", "token"),
+            "Submit attendance",
+          ),
+      );
+    html += panel(
+      "Attendance sessions",
+      sessions.length
+        ? table(
+            ["Module", "Session", "Date", "Status", "Actions"],
+            sessions.map((s) => {
+              const open = !s.closed_at && new Date(s.ends_at) > new Date();
+              return (
+                "<tr>" +
+                cell(s.code) +
+                cell(
+                  s.label +
+                    (s.receipt ? " · Recorded " + date(s.receipt) : "") +
+                    (s.reconstructed ? " · reconstructed roster" : ""),
+                ) +
+                cell(date(s.starts_at)) +
+                cell(
+                  staff
+                    ? (open ? "Open" : "Closed") +
+                        " · " +
+                        s.attended +
+                        "/" +
+                        s.enrolled
+                    : s.my_status,
+                ) +
+                "<td>" +
+                (staff
+                  ? (open
+                      ? button("qr", s.id, "QR") +
+                        button("session.close", s.id, "Close")
+                      : "") + button("roster", s.id, "Roster")
+                  : s.my_status === "absent" && !s.requested
+                    ? button("absence", s.id, "Request absence")
+                    : "") +
+                "</td></tr>"
+              );
+            }),
+          )
+        : blank,
+      true,
+    );
+    html += pager("sessions");
+    html += panel(
+      "Academic modules",
+      modules.length
+        ? table(
+            ["Code", "Module", "Term", "Lecturer"],
+            modules.map(
+              (m) =>
+                "<tr>" +
+                cell(m.code) +
+                cell(m.title) +
+                cell(m.term) +
+                cell(m.lecturer) +
+                "</tr>",
+            ),
+          )
+        : blank,
+    );
+  }
+  if (tab === "Requests") {
+    html += panel(
+      "Absence requests",
+      data.requests.length
+        ? table(
+            ["Student", "Module", "Reason", "Status", "Action"],
+            data.requests
+              .slice(0, 25)
+              .map(
+                (r) =>
+                  "<tr>" +
+                  cell(r.student) +
+                  cell(r.code + " · " + r.label) +
+                  cell(r.reason) +
+                  cell(r.status) +
+                  "<td>" +
+                  (staff && r.status === "pending"
+                    ? button("approve", r.id, "Approve") +
+                      button("reject", r.id, "Reject")
+                    : "") +
+                  "</td></tr>",
+              ),
+          )
+        : blank,
+      true,
+    );
+    html += pager("requests");
+  }
+  if (tab === "Audit")
+    html += panel(
+      "Change history",
+      table(
+        ["Actor", "Action", "Time", "Details"],
+        data.logs
+          .slice(0, 25)
+          .map(
+            (l) =>
+              "<tr>" +
+              [l.actor, l.action, date(l.created_at), JSON.stringify(l.details)]
+                .map(cell)
+                .join("") +
+              "</tr>",
+          ),
+      ) + pager("logs"),
+      true,
+    );
+  if (tab === "Settings") {
+    if (admin)
+      html += panel(
+        "Institution",
+        form(
+          "policy",
+          field(
+            "Institution name",
+            "institution",
+            "text",
+            'minlength="2" value="' + e(me.institution) + '"',
+          ) +
+            field(
+              "Attendance target (%)",
+              "target",
+              "number",
+              'min="1" max="100" value="' + data.target + '"',
+            ),
+          "Save policy",
+        ),
+      );
+    html += panel("Appearance", button("theme", "", "Switch light / dark"));
+    if (!demo)
+      html += panel(
+        "Account settings",
+        form(
+          "password",
+          field("Current password", "current", "password") +
+            field(
+              "New password",
+              "password",
+              "password",
+              'minlength="12" maxlength="128"',
+            ),
+          "Change password",
+        ),
+      );
+  }
+  app.innerHTML =
+    html +
+    '<section class="panel wide" id="detail" hidden></section></div></article>';
+}
+async function showQR(id) {
+  stopQr();
+  activeSession = id;
+  const item = data.sessions.find((s) => s.id === id);
+  const d = detail(
+    "<h2>" +
+      e(item?.code) +
+      " · " +
+      e(item?.label) +
+      '</h2><img id="qrimage" alt="Attendance QR code"><p id="countdown"></p><strong id="live"></strong><details><summary>Manual code</summary><code id="qrcode"></code></details>' +
+      button("full", "", "Full screen") +
+      button("leave", "", "Leave display") +
+      button("session.close", id, "Close session"),
+  );
+  d.classList.add("hall");
+  let until;
+  const update = async () => {
+    try {
+      const q = await api("qr", { session: id });
+      if (activeSession !== id) return;
+      d.querySelector("img").src = q.image;
+      d.querySelector("code").textContent = q.token;
+      d.querySelector("#live").textContent =
+        q.attended +
+        " of " +
+        q.enrolled +
+        " checked in · updated each rotation";
+      until = Date.now() + 1000 * q.expires_in;
+      qrTimer = setTimeout(update, 1000 * q.expires_in + 100);
+    } catch (err) {
+      if (activeSession === id) {
+        d.querySelector("img").removeAttribute("src");
+        d.querySelector("code").textContent = "";
+        msg(err.message);
+        if (/closed/i.test(err.message)) stopQr();
+        else qrTimer = setTimeout(update, 5000);
+      }
+    }
+  };
+  hallTick = setInterval(() => {
+    d.querySelector("#countdown").textContent =
+      until > Date.now()
+        ? "New code in " + Math.ceil((until - Date.now()) / 1000) + "s"
+        : "Updating…";
+  }, 250);
+  await update();
+}
+
+function detail(html) {
+  const d = document.querySelector("#detail");
+  d.classList.remove("hall");
+  d.hidden = false;
+  d.innerHTML = html;
+  d.scrollIntoView({ behavior: "smooth", block: "start" });
+  return d;
+}
+async function roster(id) {
+  stopQr();
+  const { roster: r } = await api("roster", { session: id });
+  detail(
+    "<p>" +
+      r.filter((x) => ["present", "late"].includes(x.status)).length +
+      " attended · " +
+      r.filter((x) => x.status === "absent").length +
+      " absent · " +
+      r.filter((x) => x.status === "excused").length +
+      ' excused</p><div class="topline"><h2>Session roster</h2><div class="actions">' +
+      button("roster", id, "Refresh") +
+      button("csv", id, "Export CSV") +
+      "</div></div>" +
+      table(
+        ["Student", "Email", "Status"],
+        r.map(
+          (p) =>
+            "<tr>" + cell(p.name) + cell(p.email) + cell(p.status) + "</tr>",
+        ),
+      ) +
+      form(
+        "correct",
+        '<input type="hidden" name="session" value="' +
+          e(id) +
+          '">' +
+          select(
+            "Student",
+            "student",
+            opt(r, (p) => p.name + " · " + p.email),
+          ) +
+          select(
+            "Status",
+            "status",
+            ["present", "late", "absent", "excused"]
+              .map((x) => "<option>" + x + "</option>")
+              .join(""),
+          ) +
+          field("Reason", "reason", "text", 'maxlength="500"'),
+        "Save audited correction",
+      ),
+  );
+}
+async function camera() {
+  await vendor("jsqr");
+  stopCamera();
+  const area = document.querySelector("#camera");
+  if (!navigator.mediaDevices?.getUserMedia || !window.jsQR)
+    throw Error("Camera scanning unavailable; paste the current code instead");
+  area.innerHTML = "<video autoplay muted playsinline></video>";
+  const video = area.querySelector("video");
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: "environment" } },
+    audio: false,
+  });
+  video.srcObject = stream;
+  await video.play();
+  const canvas = document.createElement("canvas"),
+    ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let previous = 0;
+  const tick = async (t) => {
+    if (!stream) return;
+    if (video.readyState >= 2 && t - previous > 200) {
+      previous = t;
+      canvas.width = Math.min(video.videoWidth, 640);
+      canvas.height = Math.round(
+        (video.videoHeight * canvas.width) / video.videoWidth,
+      );
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const q = window.jsQR(image.data, image.width, image.height);
+      if (q) {
+        stopCamera();
+        area.textContent = "QR detected";
+        try {
+          const r = await api("checkin", { token: q.data });
+          msg("Attendance recorded: " + r.status);
+          await load();
+        } catch (err) {
+          msg(err.message);
+        }
+        return;
+      }
+    }
+    scanFrame = requestAnimationFrame(tick);
+  };
+  scanFrame = requestAnimationFrame(tick);
+}
+function csvValue(v) {
+  let t = String(v ?? "");
+  if (/^[\s]*[=+\-@]/.test(t) || /^[\t\r\n]/.test(t)) t = "'" + t;
+  return '"' + t.replace(/"/g, '""') + '"';
+}
+document.addEventListener("submit", async (ev) => {
+  const target = ev.target;
+  if (target.id !== "login" && !target.dataset.action) return;
+  ev.preventDefault();
+  const btn = target.querySelector("button");
+  btn.disabled = true;
+  try {
+    const b = Object.fromEntries(new FormData(target));
+    const action = target.id === "login" ? "login" : target.dataset.action;
+    if (action === "search") {
+      filters.search = b.search;
+      filters.users = 0;
+      return await load();
+    }
+    if (action === "import")
+      b.records = b.records
+        .trim()
+        .split(/\r?\n/)
+        .map((l) => {
+          const [name, email, password] = l.split("\t");
+          return { name, email, password };
+        });
+    if (
+      ["withdraw", "correct", "import"].includes(action) &&
+      !confirm("Confirm " + action + "? This action will be recorded.")
+    )
+      return;
+    const r = await api(action, b);
+    if (action === "session.create") {
+      tab = "Attendance";
+      filters.sessions = 0;
+    }
+    msg(
+      action === "checkin"
+        ? "Attendance recorded: " + r.status
+        : "Saved successfully",
+    );
+    await load();
+    if (action === "session.create") await showQR(r.id);
+    if (action === "correct") await roster(b.session);
+  } catch (err) {
+    msg(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-click]");
+  if (!b) return;
+  const action = b.dataset.click,
+    id = b.dataset.id;
+  b.disabled = true;
+  try {
+    if (action === "tab") {
+      tab = id;
+      render();
+      app.querySelector("h1").focus();
+      window.scrollTo(0, 0);
+    } else if (action === "next" || action === "prev") {
+      filters[id] = (filters[id] || 0) + (action === "next" ? 1 : -1);
+      await load();
+    } else if (action === "offline") {
+      if (demo) {
+        msg("Offline saving requires a signed-in student.");
+        return;
+      }
+      localStorage.setItem(
+        "edtSchedule",
+        JSON.stringify(
+          data.schedule
+            .filter((s) => new Date(s.starts_at) > new Date())
+            .map((s) => [s.code, date(s.starts_at), s.room]),
+        ),
+      );
+      msg("Timetable saved. Open Offline timetable from the sign-in page.");
+    } else if (action === "theme") {
+      document.body.classList.toggle("dark");
+      localStorage.setItem(
+        "edtDark",
+        document.body.classList.contains("dark") ? "1" : "0",
+      );
+    } else if (action === "note") {
+      const r = data.report[id];
+      detail(
+        "<h2>" +
+          e(r.student) +
+          " · " +
+          e(r.code) +
+          "</h2>" +
+          form(
+            "followup",
+            hidden("module", r.module_id) +
+              hidden("student", r.student_id) +
+              field("Private staff note", "note", "text", 'maxlength="500"') +
+              select("State", "state", choices(["Open", "Resolved"])),
+            "Save note",
+          ),
+      );
+    } else if (action === "start") {
+      const t = data.schedule.find((x) => x.id === id);
+      detail(
+        form(
+          "session.create",
+          hidden("slot", id) +
+            hidden("module", t.module_id) +
+            hidden("label", t.label) +
+            field(
+              "Duration (minutes)",
+              "minutes",
+              "number",
+              'value="50" min="1" max="240"',
+            ) +
+            field(
+              "Late after (minutes)",
+              "late",
+              "number",
+              'value="10" min="0"',
+            ),
+          "Open " + e(t.code),
+        ),
+      );
+    } else if (action === "full")
+      await document.querySelector("#detail").requestFullscreen();
+    else if (action === "leave") {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      render();
+    } else if (action === "export") await exportReport(id);
+    else if (action === "logout") {
+      if (demo) {
+        location.href = "/";
+        return;
+      }
+      localStorage.removeItem("edtSchedule");
+      await api("logout");
+      location.reload();
+    } else if (action === "refresh") await load();
+    else if (action === "qr") await showQR(id);
+    else if (action === "roster") await roster(id);
+    else if (action === "camera") await camera();
+    else if (action === "session.close") {
+      if (confirm("Close this attendance session?")) {
+        await api(action, { session: id });
+        await load();
+        await roster(id);
+        msg("Session closed");
+      }
+    } else if (action === "absence") {
+      detail(
+        "<h2>Request an excused absence</h2>" +
+          form(
+            "absence",
+            '<input type="hidden" name="session" value="' +
+              e(id) +
+              '">' +
+              field("Reason", "reason", "text", 'maxlength="500"'),
+            "Submit request",
+          ),
+      );
+    } else if (action === "approve" || action === "reject") {
+      await api("absence.review", {
+        request: id,
+        status: action === "approve" ? "approved" : "rejected",
+      });
+      await load();
+      msg("Decision saved");
+    } else if (action === "csv") {
+      const { roster: r } = await api("roster", { session: id });
+      const blob = new Blob(
+        [
+          [
+            "Name,Email,Status",
+            ...r.map((x) =>
+              [x.name, x.email, x.status].map(csvValue).join(","),
+            ),
+          ].join("\r\n"),
+        ],
+        { type: "text/csv;charset=utf-8" },
+      );
+      const url = URL.createObjectURL(blob),
+        a = document.createElement("a");
+      a.href = url;
+      a.download = "attendance-" + id + ".csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  } catch (err) {
+    msg(err.message);
+  } finally {
+    b.disabled = false;
+  }
+});
+window.addEventListener("pagehide", () => {
+  stopCamera();
+  stopQr();
+});
+if (!demo)
+  fetch("/api")
+    .then(async (r) => {
+      const h = document.querySelector("#health");
+      if (h)
+        h.textContent = r.ok
+          ? "Attendance service online"
+          : "Service setup pending — contact administrator";
+      if (!r.ok) return;
+      const info = await r.json();
+      const login = document.querySelector(".login");
+      if (info.setupAvailable && login) {
+        login.insertAdjacentHTML(
+          "beforeend",
+          '<hr><h2>First administrator setup</h2><p class="muted">Use your one-time setup code to register the first institution and administrator. No public registration is available.</p>' +
+            form(
+              "setup",
+              field("Setup code", "setup_code", "password") +
+                field("Institution name", "institution") +
+                field("Administrator name", "name") +
+                field("Email", "email", "email") +
+                field(
+                  "Choose password (12+ characters)",
+                  "password",
+                  "password",
+                  'minlength="12" maxlength="128" autocomplete="new-password"',
+                ),
+              "Activate institution",
+            ),
+        );
+      }
+    })
+    .catch(() => {
+      const h = document.querySelector("#health");
+      if (h) h.textContent = "Service unavailable";
+    });
+load().catch((err) => {
+  if (!/Sign in required|Session expired/.test(err.message)) msg(err.message);
+});
+document.addEventListener("change", async (ev) => {
+  try {
+    if (ev.target.id === "term") {
+      filters = { term: ev.target.value };
+      await load();
+    }
+    if (ev.target.id === "reportType") {
+      reportType = ev.target.value;
+      render();
+    }
+  } catch (err) {
+    msg(err.message);
+  }
+});
+if (localStorage.getItem("edtDark") === "1")
+  document.body.classList.add("dark");
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+document.querySelector("#saved")?.addEventListener("click", () => {
+  const entries = JSON.parse(localStorage.getItem("edtSchedule") || "[]");
+  document.querySelector("#cached").innerHTML = entries.length
+    ? table(
+        ["Module", "Date", "Venue"],
+        entries.map((row) => "<tr>" + row.map(cell).join("") + "</tr>"),
+      )
+    : "No timetable saved on this device.";
+});
+async function vendor(name) {
+  if (name === "zip" ? window.fflate : window.jsQR) return;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/vendor/" + name + ".js";
+    script.onload = resolve;
+    script.onerror = () =>
+      reject(Error("Connect to the internet to load this feature."));
+    document.head.append(script);
+  });
+}
