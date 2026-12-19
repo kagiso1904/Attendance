@@ -49,7 +49,7 @@ function campusPanels(admin, staff, pick) {
     html +=
       '<section class="wide agenda"><div><p class="eyebrow">Academic diary · SAST</p><h2>' +
       e(
-        new Date().toLocaleDateString("en-ZA", {
+        new Date().toLocaleDateString(window.edtLocale(), {
           weekday: "long",
           day: "numeric",
           month: "long",
@@ -327,14 +327,14 @@ function campusPanels(admin, staff, pick) {
                 .filter(Boolean)
                 .join(" · "),
             ) +
-            "</summary><p>" +
+            '</summary><p translate="no">' +
             e(k.label || "") +
             " " +
             e(k.detail) +
             "</p>" +
             summaryLine("Assigned to", k.owner || "Awaiting assignment") +
             summaryLine("Follow-up", k.due || "Not scheduled") +
-            "<p>" +
+            (k.reply ? '<p translate="no">' : "<p>") +
             e(k.reply || "Awaiting response") +
             "</p>" +
             (staff

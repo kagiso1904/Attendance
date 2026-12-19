@@ -106,7 +106,7 @@ function extras(admin) {
     for (const [name, kind, gate, row] of campusContracts)
       html += panel(
         name,
-        tag("Disabled") +
+        tag(data.connections?.includes(name) ? "Approved" : "Disabled") +
           "<h3>" +
           e(kind) +
           "</h3><p>" +
@@ -119,7 +119,10 @@ function extras(admin) {
               2,
             ),
           ) +
-          "</pre></details><button disabled>Activate</button>",
+          "</pre></details>" +
+          (data.connections?.includes(name)
+            ? '<button data-provider="' + e(name) + '">Review records</button>'
+            : "<button disabled>Activate</button>"),
       );
   }
   if (tab === "Inbox" && !demo)
@@ -135,6 +138,44 @@ function alertsOn() {
   return sessionStorage.getItem("edtWatch:" + me.id) === "on";
 }
 function setupExtras() {
+  for (const btn of document.querySelectorAll("[data-provider]"))
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const { rows } = await api("integration.review", {
+          provider: btn.dataset.provider,
+        });
+        const columns = Object.keys(rows[0] || {});
+        detail(
+          "<h2>" +
+            e(btn.dataset.provider) +
+            "</h2>" +
+            listTable(
+              columns,
+              rows.map((row) => columns.map((key) => row[key])),
+            ) +
+            (columns.includes("email")
+              ? form(
+                  "sync",
+                  select(
+                    "Module",
+                    "module",
+                    opt(data.modules, (m) => m.code + " · " + m.term),
+                  ) +
+                    '<label>University email addresses<textarea name="emails" required readonly rows="6">' +
+                    e(rows.map((r) => r.email).join("\n")) +
+                    "</textarea></label>",
+                  "Add enrolments",
+                )
+              : ""),
+        );
+      } catch (err) {
+        msg(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
   const download = document.querySelector("#contracts");
   if (download)
     download.onclick = () => {

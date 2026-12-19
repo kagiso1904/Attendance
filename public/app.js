@@ -51,7 +51,7 @@ const e = (x) =>
       ],
   );
 const date = (x) =>
-  new Date(x).toLocaleString("en-ZA", {
+  new Date(x).toLocaleString(window.edtLocale(), {
     timeZone: "Africa/Johannesburg",
     dateStyle: "medium",
     timeStyle: "short",
@@ -196,7 +196,13 @@ const choices = (arr, value) =>
   arr
     .map(
       (x) =>
-        "<option " + (x === value ? "selected" : "") + ">" + e(x) + "</option>",
+        '<option value="' +
+        e(x) +
+        '" ' +
+        (x === value ? "selected" : "") +
+        ">" +
+        e(x) +
+        "</option>",
     )
     .join("");
 function render() {
@@ -351,10 +357,13 @@ function render() {
           (t) =>
             '<div class="bar">' +
             e(
-              new Date(t.month + "-01T12:00:00Z").toLocaleDateString("en-ZA", {
-                month: "short",
-                year: "numeric",
-              }),
+              new Date(t.month + "-01T12:00:00Z").toLocaleDateString(
+                window.edtLocale(),
+                {
+                  month: "short",
+                  year: "numeric",
+                },
+              ),
             ) +
             '<progress max="' +
             (t.total || 1) +
@@ -444,7 +453,7 @@ function render() {
   if (tab === "Timetable") {
     if (!staff) {
       const days = Object.groupBy(sessions, (s) =>
-        new Date(s.starts_at).toLocaleDateString("en-ZA", {
+        new Date(s.starts_at).toLocaleDateString(window.edtLocale(), {
           timeZone: "Africa/Johannesburg",
           dateStyle: "medium",
         }),
@@ -1083,7 +1092,7 @@ document.addEventListener("submit", async (ev) => {
   const btn = target.querySelector("button:not([type=button])");
   const errorBox = target.querySelector("#login-error");
   if (errorBox) errorBox.textContent = "";
-  const original = btn.innerHTML;
+  const original = [...btn.childNodes];
   btn.textContent = "Please wait…";
   btn.disabled = true;
   try {
@@ -1179,7 +1188,7 @@ document.addEventListener("submit", async (ev) => {
     if (errorBox) errorBox.textContent = err.message;
     else msg(err.message);
   } finally {
-    btn.innerHTML = original;
+    btn.replaceChildren(...original);
     btn.disabled = false;
   }
 });

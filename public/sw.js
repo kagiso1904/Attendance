@@ -1,4 +1,4 @@
-const version = "edt-shell-v4.1";
+const version = "edt-shell-v4.2";
 const shell = [
   "/",
   "/style.css",

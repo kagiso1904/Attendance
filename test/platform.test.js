@@ -70,6 +70,8 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
     student = await client("student"),
     other = await client("student");
   await admin("integration.moodle", {}, 403);
+  await admin("integration.review", { provider: "ITS" }, 403);
+  await student("integration.review", { provider: "ITS" }, 403);
   await admin("notices.recent", { queuedBy: student.id }, 403);
   assert.deepEqual((await admin("notices.recent")).items, []);
   const { id: module } = await admin("module.create", {

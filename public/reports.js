@@ -159,8 +159,12 @@ async function exportReport(type) {
   if (type === "xlsx") await vendor("zip");
   if (type === "pdf") return window.print();
   const rows = [
-    [me.institution, filters.term || "All terms", reportType],
-    ...sheet(),
+    [
+      me.institution,
+      filters.term || window.edtText("All terms"),
+      window.edtText(reportType),
+    ],
+    ...sheet().map((row, i) => (i ? row : row.map(window.edtText))),
   ];
   const blob = new Blob([
     type === "csv"

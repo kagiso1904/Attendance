@@ -248,6 +248,15 @@ async function handler(req, res) {
     if (b.queuedBy !== undefined && b.queuedBy !== u.id)
       fail(403, "Account changed. Submission cancelled.");
     if (u.must_change) fail(403, "Change your initial password first");
+    if (action === "integration.review") {
+      roles(u, "admin");
+      const result = await require("../lib/connections").read(u, b.provider);
+      await audit(c, u, action, {
+        provider: b.provider,
+        count: result.rows.length,
+      });
+      return res.status(200).json(result);
+    }
     if (typeof action === "string" && action.startsWith("integration."))
       fail(403, "Live university integrations are disabled");
     switch (action) {
@@ -263,6 +272,8 @@ async function handler(req, res) {
 
       case "dashboard":
         out = await require("../lib/dashboard").dashboard(c, u, b);
+        if (u.role === "admin")
+          out.connections = require("../lib/connections").available(u);
         break;
       case "policy":
         roles(u, "admin");

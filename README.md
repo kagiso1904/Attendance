@@ -89,11 +89,30 @@ For installations with a restricted runtime role, the production upgrade uses th
 
 ## Campus handover and operating limits
 
-The Connections tab provides fictional data contracts and a JSON download. Provider transports are absent for LMS, ITS, Teams, SAML, venue, examination and DHET workflows. The API refuses integration actions. Keep credentials out of mapping files. Agree on IDs, term boundaries, withdrawals, dispute handling, minimum fields and deletion schedules with each owner. Validate a sandbox import against the registrar’s totals and inspect rejected rows before authorising any write path.
+Connections shows fictional examples to administrators. Live reads require all three deployment settings below. Leave them unset until approval. The browser can choose a provider by name but cannot choose an endpoint, credentials, tenant or course.
+
+- EDUTEND_CONNECT_APPROVAL must equal approved.
+- EDUTEND_CONNECT_ORG must match the administrator’s institution UUID.
+- EDUTEND_PROVIDERS is a server-only JSON object keyed by the exact provider names below. Each entry requires approved set to true, an HTTPS url and a token. Blackboard and Teams can instead use clientId and clientSecret. Keep secrets in deployment settings. Revoke access by removing the approval setting and redeploying, then revoke credentials at the source.
+
+| Provider | Connection and required fields |
+|---|---|
+| Moodle | Site root and course ID in course. REST enrolment service with permission to read active student roles and email. Optional studentRole overrides student. |
+| Blackboard | Learn origin and course ID in course. OAuth client credentials or bearer. Reads available course members with expanded user contacts. Optional studentRole overrides Student. |
+| Sakai | Provide the LTI Names and Role Provisioning Services membership URL and valid bearer token from the approved platform. Reads active learners with released email. No launch registration or automatic token renewal. |
+| Microsoft Teams | Use https://graph.microsoft.com with organiser, meeting and report IDs. Client credentials also require tenant and authorised Graph access. Reads attendance duration for review only. |
+| ITS | University-managed JSON endpoint with registrations containing module_code, term, status and email. Set course and term to the approved values. Only active entries are shown. |
+| Campus Wi-Fi and NFC | Campus controller or reader gateway must supply events containing verified, student_number, venue and timestamp. Set venue. No browser hardware tracking or automatic attendance changes. |
+| Examination eligibility | Campus endpoint supplies records with student_number, module_code, attended and required. Threshold comparison is advisory. |
+| DHET | Campus reporting endpoint supplies records with term, module_code, sessions and attended. Review only. No government submission or HEMIS certification. |
+
+ITS, reader, network and reporting feeds require the university to expose the specified JSON contracts. The fictional mapping download illustrates business fields only. Each configuration targets one approved source per provider. Validate role names, scope, term, permissions and pagination in an isolated tenant before rollout. Reads are bounded at ten pages and 500 returned entries. The audit stores provider and count. Administrators review enrolment addresses and confirm the destination module before importing. No automatic withdrawal, score change or official decision occurs.
+
+SAFIRE requires an institution-operated SAML-to-OIDC broker with a verified email claim and registered federation trust. The application consumes OIDC only. Do not send raw SAML assertions to the callback. Direct Microsoft and Google issuers must also supply verified email claims.
 
 For OIDC, leave EDUTEND_INSTITUTIONAL_SSO unset until written approval. After validation with a test tenant, set it to approved alongside the five settings above and redeploy. Remove that flag and redeploy to close sign-in. Revoke active sessions separately if access must end immediately.
 
-Language selection covers core navigation, login and common actions. Specialist copy, errors and record content remain in English or the source language. Confirm terminology with native speakers before formal adoption. Inbox checks are opt-in per tab and pause when hidden, offline or in low-data mode.
+The local five-language catalogue covers the main workspaces, sign-in, actions, report headings and common validation messages. Keep free-text submissions and institution-defined terminology in the original language. Some dynamic and provider responses can appear in English. Run qa/languages.py on the local test server to check narrow layouts and option values. Confirm terminology with native speakers before formal adoption. Inbox checks are opt-in per tab and pause when hidden, offline or in low-data mode.
 
 A disconnected lecturer can submit a previously loaded register for one automatic attempt on reconnect. Students can queue an attendance dispute for review. Keep the same tab open. Reloading loses the pending payload. Only draft identifiers survive a reload in session storage. After a failed attempt check the server record before submitting again. Never infer presence from a saved code.
 
