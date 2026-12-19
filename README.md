@@ -86,3 +86,20 @@ The static shell excludes API responses. Offline timetables require an explicit 
 There are no paid integrations. Use the existing free allowances and monitor quotas. The application does not provision services. Large cohorts need load and concurrency tests before rollout. Student-module summaries and full report datasets are currently fetched together. Test real cameras, assistive technology, device installation, backups and record retention with the institution before admitting real students. Campus-specific provider validation, direct LMS synchronisation and full interface translation require further integration.
 
 For installations with a restricted runtime role, the production upgrade uses the project's direct Neon connection only after matching the endpoint, database name and institution table identity against the EdUTEND connection. It targets the EdUTEND database exclusively. The runtime account receives access to required v3 objects and repeats the workflow checks. It does not need schema creation rights.
+
+## Campus handover and operating limits
+
+The Connections tab provides fictional data contracts and a JSON download. Provider transports are absent for LMS, ITS, Teams, SAML, venue, examination and DHET workflows. The API refuses integration actions. Keep credentials out of mapping files. Agree on IDs, term boundaries, withdrawals, dispute handling, minimum fields and deletion schedules with each owner. Validate a sandbox import against the registrar’s totals and inspect rejected rows before authorising any write path.
+
+For OIDC, leave EDUTEND_INSTITUTIONAL_SSO unset until written approval. After validation with a test tenant, set it to approved alongside the five settings above and redeploy. Remove that flag and redeploy to close sign-in. Revoke active sessions separately if access must end immediately.
+
+Language selection covers core navigation, login and common actions. Specialist copy, errors and record content remain in English or the source language. Confirm terminology with native speakers before formal adoption. Inbox checks are opt-in per tab and pause when hidden, offline or in low-data mode.
+
+A disconnected lecturer can submit a previously loaded register for one automatic attempt on reconnect. Students can queue an attendance dispute for review. Keep the same tab open. Reloading loses the pending payload. Only draft identifiers survive a reload in session storage. After a failed attempt check the server record before submitting again. Never infer presence from a saved code.
+
+### Operational review
+
+- Inventory account identifiers, module memberships, attendance, requests, notes, audit records and downloaded exports. Assign an owner and retention period per category. Confirm access and correction procedures using fictional records.
+- On suspected exposure, restrict access, revoke affected sessions, record the time and scope without copying sensitive payloads, preserve relevant audit entries and escalate to the institution’s designated privacy contact.
+- Before a migration, confirm recovery availability and rehearse restoration in isolation. Compare tenant totals and enrolment histories, verify permissions with separate roles and run the authenticated smoke checks. Obtain owner approval before switching traffic or disposing of the recovery copy.
+- Run qa/campus.py alongside qa/browser.py against the local static server. For an isolated HTTP burst, set PG_BIN to the directory containing PostgreSQL 17 binaries and run node qa/burst.js as an unprivileged user with port 5497 free. The fixture runs on loopback with a temporary database. The 5,000-request barrier run saved 5,000 marks with p95 of 4,954 ms. Hosting limits, internet latency and simultaneous devices still need a separate authorised pilot.

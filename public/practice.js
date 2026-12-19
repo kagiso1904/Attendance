@@ -265,14 +265,34 @@ async function practice(action, b) {
   }
   if (action === "session.close")
     sample.sessions.find((r) => r.id === b.session).closed_at = new Date();
-  else if (action === "roster")
+  else if (action === "register") {
+    const session = sample.sessions.find((s) => s.id === b.session);
+    if (!session || session.manual || !b.ids.length)
+      throw Error("Review the register");
+    session.manual = true;
+    session.attended += b.ids.length;
+    return {};
+  } else if (action === "roster")
     return {
       roster: sample.users
         .slice(0, 4)
-        .map((u, i) => ({ ...u, status: i ? "present" : "absent" })),
+        .map((u, i) => ({
+          ...u,
+          status:
+            i || sample.sessions.find((s) => s.id === b.session)?.manual
+              ? "present"
+              : "absent",
+        })),
     };
   else if (action === "checkin" && b.token === "DEMO")
-    return { status: "present" };
+    return {
+      status: "present",
+      id: crypto.randomUUID(),
+      session_id: sample.sessions[0].id,
+      recorded_at: new Date(),
+      created_at: new Date(),
+      body: "Demo attendance recorded",
+    };
   else if (action === "absence.review")
     sample.requests.find((r) => r.id === b.request).status = b.status;
   else if (action === "absence") {

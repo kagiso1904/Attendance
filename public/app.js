@@ -1,5 +1,6 @@
 function navIcon(tab) {
   const paths = {
+    Connections: "M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3",
     Overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
     Attendance: "M8 4H4v17h16V4h-4M8 2h8v5H8zM8 14l3 3 5-6",
     Timetable: "M3 5h18v16H3zM3 10h18M8 2v6M16 2v6M7 14h3M14 14h3M7 17h3",
@@ -221,7 +222,7 @@ function render() {
       : []),
     ...(staff ? ["Support"] : []),
     "Reports",
-    ...(admin ? ["University", "Directory", "Audit"] : []),
+    ...(admin ? ["University", "Directory", "Connections", "Audit"] : []),
     "Privacy",
     "Settings",
   ];
@@ -885,8 +886,10 @@ function render() {
   app.innerHTML =
     html +
     campusPanels(admin, staff, pick) +
+    extras(admin) +
     '<section class="panel wide" id="detail" hidden></section></div></article>';
   campusReady();
+  setupExtras();
   connection();
   if (!staff)
     app.insertAdjacentHTML(
@@ -1057,7 +1060,7 @@ async function camera() {
         try {
           const r = await api("checkin", { token: q.data });
           msg("Attendance recorded: " + r.status);
-          await load();
+          await receiveMark(r);
         } catch (err) {
           msg(err.message);
         }
@@ -1125,10 +1128,20 @@ document.addEventListener("submit", async (ev) => {
     }
     if (action === "register") {
       b.ids = new FormData(target).getAll("present");
-      if (!navigator.onLine)
-        throw Error(
-          "Offline. Your selection is saved in this tab. Submit after reconnecting.",
-        );
+      if (!b.ids.length || b.ids.length > 500)
+        throw Error("Select 1–500 students");
+    }
+    if (
+      action === "register" ||
+      (action === "request" && b.category === "Attendance dispute")
+    ) {
+      if (pendingSync)
+        return msg("Finish or discard the pending submission first.");
+      if (!navigator.onLine) {
+        queueSync(action, b);
+        if (pendingSync) render();
+        return;
+      }
     }
     if (
       ["announce", "session.cancel", "register", "sync", "resolve"].includes(
@@ -1138,6 +1151,10 @@ document.addEventListener("submit", async (ev) => {
     )
       return;
     const r = await api(action, b);
+    if (action === "checkin") {
+      msg("Attendance recorded: " + r.status);
+      return await receiveMark(r);
+    }
     if (action === "register") sessionStorage.removeItem("edtDraft:" + me.id);
     if (
       action === "request" &&
@@ -1231,6 +1248,8 @@ document.addEventListener("click", async (ev) => {
       localStorage.setItem("edtLow", lowData() ? "0" : "1");
       render();
     } else if (action === "clearLocal") {
+      pendingSync = null;
+      showSync();
       localStorage.removeItem("edtSchedule");
       sessionStorage.removeItem("edtDraft:" + me.id);
       sessionStorage.removeItem("edtClaim:" + me.id);
@@ -1327,6 +1346,8 @@ document.addEventListener("click", async (ev) => {
       if (!demo) await api("export", { report: reportType, format: id });
       await exportReport(id);
     } else if (action === "logout") {
+      pendingSync = null;
+      sessionStorage.removeItem("edtWatch:" + me.id);
       sessionStorage.removeItem("edtClaim:" + me.id);
       sessionStorage.removeItem("edtDraft:" + me.id);
       if (demo) {
@@ -1408,6 +1429,7 @@ if (!demo)
           : "Service setup pending — contact administrator";
       if (!r.ok) return;
       const info = await r.json();
+      if (info.sso) document.querySelector("#ssoGate")?.remove();
       if (info.sso)
         document
           .querySelector("#login")

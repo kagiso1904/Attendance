@@ -33,3 +33,28 @@ with sync_playwright() as p:
    assert page.locator(".brand").inner_text()=="Demo institution"
    nav('Insights');assert page.locator('.statline').count()
   print(role,'4.0 flows passed')
+  if role=='admin':
+   nav('Connections')
+   assert page.locator('article button:disabled').count()>=11
+   with page.expect_download() as export:click('Download sample mappings')
+   import json
+   specs=json.loads(export.value.path().read_text())
+   assert len(specs)==11 and all(c['enabled']==False for c in specs)
+  if role=='lecturer':
+   nav('Attendance')
+   click('Manual register')
+   page.locator('[name=present]').first.check()
+   page.locator('[name=reason]').fill('Network outage')
+   page.context.set_offline(True)
+   page.wait_for_function('!navigator.onLine')
+   click('Confirm and submit')
+   page.wait_for_selector('#pendingSync')
+   page.context.set_offline(False)
+   page.wait_for_selector('#pendingSync',state='detached')
+   click('Manual register')
+   page.get_by_text('All marks recorded.').wait_for()
+  for code,title in [('af','Oorsig'),('st','Kakaretso'),('zu','Isifinyezo'),('xh','Isishwankathelo'),('en','Overview')]:
+   page.select_option('#locale',code)
+   nav(title)
+   assert page.locator('.topline h1').inner_text()==title
+  print(role,'extended checks passed')

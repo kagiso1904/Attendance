@@ -1167,3 +1167,9 @@ article {
     font-size: 20px;
   }
 }
+#locale{margin:0 0 0 auto;width:auto;max-width:8rem;background:transparent;color:white;border-color:#94afa9;font-size:14px}
+#locale option{background:white;color:#163838}
+.mapping{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.83rem;background:#f3f6f5;color:#123531;padding:1rem}
+#pendingSync{margin-bottom:1rem}
+#ssoGate,button:disabled{cursor:not-allowed}
+@media(max-width:520px){header{gap:5px;padding:0 2vw}#locale{max-width:26vw;padding:6px;font-size:13px}#identity button{padding:5px}.brand{font-size:20px}.brand img{width:25px}}

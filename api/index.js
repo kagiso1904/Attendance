@@ -119,6 +119,12 @@ async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   try {
+    if (
+      req.method === "GET" &&
+      req.query?.sso &&
+      !require("../lib/sso").enabled
+    )
+      return res.status(403).json({ error: "University sign-in is disabled" });
     if (req.method === "GET" && req.query?.sso)
       return await require("../lib/sso").sso(req, res, db(), (u) =>
         issueSession(res, u),
@@ -239,8 +245,22 @@ async function handler(req, res) {
       });
       return res.status(200).json({ ok: true });
     }
+    if (b.queuedBy !== undefined && b.queuedBy !== u.id)
+      fail(403, "Account changed. Submission cancelled.");
     if (u.must_change) fail(403, "Change your initial password first");
+    if (typeof action === "string" && action.startsWith("integration."))
+      fail(403, "Live university integrations are disabled");
     switch (action) {
+      case "notices.recent":
+        out = {
+          items: await rows(
+            c,
+            "SELECT id,priority,created_at FROM notices WHERE recipient=$1 AND NOT seen ORDER BY created_at DESC LIMIT 5",
+            [u.id],
+          ),
+        };
+        break;
+
       case "dashboard":
         out = await require("../lib/dashboard").dashboard(c, u, b);
         break;
@@ -495,16 +515,18 @@ async function handler(req, res) {
             fail(400, "QR expired or invalid; scan the current code");
           const r = (
             await c.query(
-              "INSERT INTO attendance(session_id,student_id,status) VALUES($1,$2,CASE WHEN now()>(SELECT late_after FROM class_sessions WHERE id=$1) THEN 'late' ELSE 'present' END) ON CONFLICT DO NOTHING RETURNING status",
-              [sid, u.id],
+              `WITH mark AS (
+ INSERT INTO attendance(session_id,student_id,status)
+ VALUES ($1,$2,CASE WHEN now()>$3::timestamptz THEN 'late' ELSE 'present' END)
+ ON CONFLICT DO NOTHING RETURNING session_id,student_id,status,recorded_at),
+ acknowledgement AS (INSERT INTO notices(recipient,body) SELECT student_id,$4::text || ' · ' || status || ' recorded' FROM mark RETURNING id,body,created_at),
+ logged AS (INSERT INTO audit_logs(institution_id,actor_id,action,details)
+ SELECT $5,student_id,'checkin',jsonb_build_object('session',session_id,'status',status) FROM mark)
+ SELECT mark.session_id,mark.status,mark.recorded_at,acknowledgement.id,acknowledgement.body,acknowledgement.created_at FROM mark CROSS JOIN acknowledgement`,
+              [sid, u.id, a.late_after, a.label, u.institution_id],
             )
           ).rows[0];
           if (!r) fail(409, "Attendance already recorded");
-          await c.query("INSERT INTO notices(recipient,body) VALUES($1,$2)", [
-            u.id,
-            a.label + " · " + r.status + " recorded",
-          ]);
-          await audit(c, u, action, { session: sid, status: r.status });
           return r;
         });
         break;

@@ -11,6 +11,8 @@
     <script defer src="/practice.js"></script>
     <script defer src="/reports.js"></script>
     <script defer src="/campus.js"></script>
+    <script defer src="/extensions.js"></script>
+    <script defer src="/locales.js"></script>
     <script defer src="/app.js"></script>
   </head>
   <body>
@@ -58,7 +60,7 @@
           <button type="submit">
             Sign in <span aria-hidden="true">→</span>
           </button>
-          <p id="login-error" role="alert"></p>
+          <button type="button" class="secondary" disabled id="ssoGate">University SSO · awaiting approval</button><p id="login-error" role="alert"></p>
         </form>
         <details>
           <summary>Need help signing in?</summary>
