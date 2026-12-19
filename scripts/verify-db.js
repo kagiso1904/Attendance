@@ -218,6 +218,7 @@ async function release(c, exec = (sql) => c.query(sql), appRole) {
       1,
       "Apply the reviewed v4 migration before deployment",
     );
+    assert.equal((await c.query("SELECT version FROM revisions WHERE version=6")).rowCount,1,"Apply the reviewed v6 additions before deployment");
     const history = await c.query(
       "SELECT EXISTS(SELECT FROM class_sessions WHERE reconstructed) AS legacy",
     );
@@ -316,7 +317,7 @@ async function main() {
       }
       console.log(
         result.installed
-          ? "EdUTEND 4.0 schema verified"
+          ? "EdUTEND 6.0 schema verified"
           : "EdUTEND snapshot and migration verified",
       );
       console.log(

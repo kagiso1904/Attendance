@@ -28,6 +28,14 @@ with TemporaryDirectory() as folder, sync_playwright() as p:
      click("Full screen")
      page.wait_for_function("!!document.fullscreenElement")
     click('Leave display')
+    click('Roster')
+    page.locator('#detail .dataView tbody input[type=checkbox]').first.check()
+    with page.expect_download() as roster:click('Export CSV')
+    import csv
+    with roster.value.path().open(encoding='utf-8-sig') as file:
+     exported=list(csv.reader(file))
+    assert len(exported)==3 and exported[0][4]=='Selected'
+    page.locator('#detail .closeDetail').click()
    if name=='Attendance' and role=='student':
     page.locator('[name=token]').fill('DEMO');click('Submit attendance')
     page.locator('.receipt').get_by_text('present',exact=False).first.wait_for()

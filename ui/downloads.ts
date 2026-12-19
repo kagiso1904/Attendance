@@ -33,7 +33,7 @@ export function sheet(data: Dashboard, reportType: string): Cell[][] {
           key === "module_id"
             ? x.code + " · " + x.term
             : key === "student_id"
-              ? x.student + " · " + x.student_id
+              ? x.student + " · " + (x.campus_id||x.student_id)
               : r.name,
           r.hits,
           r.total,
@@ -44,13 +44,13 @@ export function sheet(data: Dashboard, reportType: string): Cell[][] {
     ];
   if (reportType === "Interventions")
     return [
-      ["Student", "Module", "Date", "State", "Note"],
+      ["Student", "Module", "Date", "State", "Note","Next review"],
       ...data.notes.map((r) => [
         r.student,
         r.code,
         date(r.created_at),
         r.state,
-        r.note,
+        r.note,r.due||"",
       ]),
     ];
   if (reportType === "Absences")
@@ -75,6 +75,7 @@ export function sheet(data: Dashboard, reportType: string): Cell[][] {
       "Eligible",
       "Attendance rate",
       "Needed",
+      "University ID",
     ],
     ...data.report.map((r) => [
       r.student,
@@ -86,6 +87,7 @@ export function sheet(data: Dashboard, reportType: string): Cell[][] {
       r.total,
       percent(r.hits, r.total),
       r.needed ?? "Unreachable",
+      r.campus_id||"",
     ]),
   ];
 }
@@ -142,28 +144,34 @@ function workbook(rows: Cell[][]) {
 export async function exportReport(
   type: string,
   reportType: string,
-  data: Dashboard,
+  records: Cell[][],
   me: Account,
   filters: Filters,
+  scope: string,
+  context: string[]=[],
 ) {
-  if (type === "pdf") return window.print();
-  const [headers, ...records] = sheet(data, reportType);
   const rows = [
-    [me.institution, filters.term || t("All terms"), t(reportType)],
-    ...[headers, ...records].map((row, i) =>
-      row.map((x, k) =>
-        !i ||
-        ["Activity", "State", "Decision"].includes(String(headers[k])) ||
-        (headers[k] === "Needed" && x === "Unreachable")
-          ? t(String(x))
-          : x,
-      ),
-    ),
+    [me.institution, filters.term || t("All terms"), t(reportType), date(Date.now()), t(scope), records.length-1,...context],
+    ...records,
   ];
+  if(type==="pdf"){
+    const table=document.createElement("table");
+    table.className="printReport";
+    for(const row of rows){
+      const tr=table.insertRow();
+      for(const value of row) tr.insertCell().textContent=String(value);
+    }
+    document.body.append(table);
+    document.body.classList.add("printingReport");
+    try {window.print()} finally {table.remove();document.body.classList.remove("printingReport")}
+    return;
+  }
   const blob = new Blob([
     type === "csv"
       ? "\uFEFF" + rows.map((row) => row.map(csvValue).join(",")).join("\r\n")
-      : new Uint8Array(workbook(rows)),
+      : new Uint8Array(workbook(rows.map((row,i)=>row.map((x,k)=>
+          i>1 && ["Attended","Eligible","Excused","Needed"].map(t).includes(String(records[0][k])) && /^\d+$/.test(String(x)) ? Number(x) : x
+        )))),
   ]);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

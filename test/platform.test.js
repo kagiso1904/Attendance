@@ -232,6 +232,34 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
   assert.ok(
     !(await other("dashboard")).report.some((x) => x.kind === "Practical"),
   );
+  const detailed=await lec("report.page",{view:"Individual",term:"2026"});
+  assert.equal(detailed.report.length,2);
+  assert.deepEqual((await lec("report.page",{view:"Student",term:"other"})).report,[]);
+  assert.ok((await student("report.page",{view:"Student"})).report.every(r=>r.student_id===student.id));
+  await other("request",{category:"Personal support",module,detail:"Private"});
+  const confidential=(await admin("dashboard")).cases.find(x=>x.category==="Personal support");
+  assert.equal(confidential.detail,"");
+  assert.equal(confidential.student_id,null);
+  await admin("resolve",{ticket:confidential.id,stage:"Closed",reply:"Test"},403);
+  await c.query("INSERT INTO student_cases(institution_id,student_id,module_id,category,detail,due) SELECT institution_id,id,$2,'Transport','Test',current_date-1 FROM users,generate_series(1,105) WHERE id=$1",[other.id,module]);
+  await c.query("INSERT INTO notices(recipient,body) SELECT $1,'Test' FROM generate_series(1,80)",[other.id]);
+  const later=await other("dashboard",{inbox:2,cases:2});
+  assert.ok(later.inbox[0].unread>=80);
+  assert.ok(later.cases[0].overdue_count>=105);
+  assert.equal(later.cases.length,26);
+  const email=(await c.query("SELECT email FROM users WHERE id=$1",[other.id])).rows[0].email;
+  const review=await admin("sync.review",{module,emails:email});
+  assert.equal(review.unchanged,1);
+  await admin("sync",{module,emails:email,stamp:"stale"},409);
+  await admin("sync",{module,emails:email,stamp:review.stamp});
+  await lec("account.manage",{operation:"Suspend",user:other.id},403);
+  await admin("account.manage",{operation:"Suspend",user:admin.id},404);
+  await admin("account.manage",{operation:"University ID",user:other.id,identifier:"S001"});
+  assert.equal((await admin("dashboard",{search:"S001"})).users[0].id,other.id);
+  await other("me",{},401);
+  await admin("account.manage",{operation:"Suspend",user:other.id});
+  assert.equal((await admin("dashboard",{search:"S001"})).users[0].active,false);
+  await admin("account.manage",{operation:"Reactivate",user:other.id});
   await admin("purge");
   await admin("export", { report: "Module", format: "xlsx" });
 });

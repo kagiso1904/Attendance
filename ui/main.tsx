@@ -118,7 +118,7 @@ function App() {
   useLayoutEffect(() => {
     document.documentElement.lang = locale();
     if (!document.querySelector(".dashboard"))
-      document.title = "EdUTEND | " + t("Academic attendance portal");
+      document.title = "EdUTEND | " + t(location.pathname.startsWith("/universities")?"For universities":isFront?"Attendance":"Academic attendance portal");
   }, [language]);
   return (
     <LocaleContext.Provider value={setLanguage}>
@@ -131,7 +131,7 @@ function Portal() {
     [checking, check] = useState(true);
   useLayoutEffect(() => {
     if (!user || user.must_change)
-      document.title = "EdUTEND | " + t("Academic attendance portal");
+      document.title = "EdUTEND | " + t(location.pathname.startsWith("/universities")?"For universities":isFront?"Attendance":"Academic attendance portal");
   }, [user]);
   const [message, tell] = useState("");
   const timer = useRef<number>(0);
@@ -173,7 +173,7 @@ function Portal() {
   async function logout() {
     try {
       await api("logout");
-      for (const prefix of ["edtWatch:", "edtClaim:", "edtDraft:"])
+      for (const prefix of ["edtWatch:", "edtClaim:", "edtDraft:","edtPending:"])
         sessionStorage.removeItem(prefix + user?.id);
       localStorage.removeItem("edtSchedule");
       tell("");
@@ -209,6 +209,7 @@ type Pending = {
   body: Row;
   state: "waiting" | "sending" | "failed";
   error?: string;
+  expires?:number;
 };
 type Props = {
   me: Account;
@@ -227,7 +228,13 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     [error, fail] = useState("");
   const [modal, display] = useState<{ kind: string; row: Row }>(),
     [receipt, record] = useState<Row>();
-  const [pending, queue] = useState<Pending>(),
+  const pendingKey="edtPending:"+me.id;
+  const [pending, queue] = useState<Pending|undefined>(()=>{
+    const draft=readStore<Row|undefined>(pendingKey,undefined);
+    if(draft?.action==="register" && draft.body?.queuedBy===me.id && draft.expires>Date.now())
+      return {action:"register",body:draft.body,state:"failed",expires:draft.expires};
+    sessionStorage.removeItem(pendingKey);
+  }),
     [online, connect] = useState(navigator.onLine);
   const [watch, alerts] = useState(
       sessionStorage.getItem("edtWatch:" + me.id) === "on",
@@ -269,7 +276,15 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     loading(true);
     fail("");
     try {
-      let d = await api<Dashboard>("dashboard", { ...next, queuedBy: me.id });
+      const read=()=>api<Dashboard>("dashboard",{...next,queuedBy:me.id});
+      let d:Dashboard;
+      try { d=await read(); }
+      catch(e){
+        if(!navigator.onLine || (e instanceof ApiError && e.status<500))throw e;
+        await new Promise(resolve=>setTimeout(resolve,650));
+        if(id!==seq.current||!alive.current)return;
+        d=await read();
+      }
       if (next.term && !d.terms.some((r) => r.term === next.term)) {
         next = {};
         d = await api<Dashboard>("dashboard", { queuedBy: me.id });
@@ -356,14 +371,28 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
   }, [watch, low, online, data]);
   const draftKey = "edtDraft:" + me.id,
     claimKey = "edtClaim:" + me.id;
+  const draft=readStore<Row|undefined>(draftKey,undefined);
+  useEffect(()=>{
+    const until=pending?.expires ?? draft?.expires;
+    if(!until)return;
+    const timer=setTimeout(()=>{
+      sessionStorage.removeItem(draftKey);
+      sessionStorage.removeItem(pendingKey);
+      if(pending?.state!=="sending")queue(undefined);
+      bump(v=>v+1);
+    },Math.max(0,until-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[draft?.expires,pending]);
   function clearDraft(action: string, b: Row) {
     if (action === "register") sessionStorage.removeItem(draftKey);
     if (action === "request" && b.session === readStore(claimKey, ""))
       sessionStorage.removeItem(claimKey);
   }
   useEffect(() => {
+    if(!pending) sessionStorage.removeItem(pendingKey);
     if (!pending || !online || pending.state !== "waiting" || sending.current)
       return;
+    if(pending.expires && Date.now()>=pending.expires){queue(undefined);notify(t("Check records before resubmitting."));return;}
     sending.current = true;
     queue({ ...pending, state: "sending" });
     api(pending.action, pending.body)
@@ -441,6 +470,13 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
             : "";
         break;
       }
+      case "sync": {
+        const x=await api("sync.review",{...b,queuedBy:me.id});
+        if(x.missing) throw Error("All addresses must belong to active students. No changes saved.");
+        if(!confirm([t("New enrolments")+" · "+x.added,t("Reactivate")+" · "+x.restored,t("Unchanged")+" · "+x.unchanged].join("\n")))return;
+        b.stamp=x.stamp;
+        break;
+      }
       case "import":
         b.records = b.records
           .trim()
@@ -470,11 +506,16 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       if (
         confirm(
           t(
-            "Send this once when connected? Keep this tab open. Closing or reloading clears the pending submission.",
+            action==="register" ? "Send on reconnect? This tab keeps the register for one hour. After reloading, check the register before sending." : "Send this once when connected? Keep this tab open. Closing or reloading clears the pending submission.",
           ),
         )
       ) {
-        queue({ action, body: { ...b, queuedBy: me.id }, state: "waiting" });
+        const next:Pending={action,body:{...b,queuedBy:me.id},state:"waiting"};
+        if(action==="register"){
+          next.expires=Date.now()+3600000;
+          sessionStorage.setItem(pendingKey,JSON.stringify(next));
+        }
+        queue(next);
         reset();
       }
       return;
@@ -489,10 +530,10 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
           "withdraw",
           "correct",
           "import",
+          "account.manage",
           "announce",
           "session.cancel",
           "register",
-          "sync",
           "resolve",
           "absence.review",
         ].includes(action)) &&
@@ -580,7 +621,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       );
     return true;
   });
-  const totals = rollup(data.report, "all")[0];
+  const totals = rollup(data.summary ?? data.report, "all")[0];
   const metrics = [
     [
       "Attendance",
@@ -599,7 +640,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       staff ? "Attendance alerts" : "Modules to review",
       String(
         staff
-          ? data.report.filter(risk).length
+          ? (data.summary?.reduce((n,r)=>n+r.alerts,0) ?? data.report.filter(risk).length)
           : new Set(data.report.filter(risk).map((r) => r.module_id || r.code))
               .size,
       ),
@@ -633,7 +674,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
     dirty,
     low,
     watch,
-    draft: readStore(draftKey, undefined),
+    draft:draft && draft.expires>Date.now()?draft:undefined,
     claim: readStore(claimKey, undefined),
     receipt,
   };
@@ -649,12 +690,16 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
         {pending && (
           <div className="wide panel" id="pendingSync" role="status">
             {pending.state === "failed"
-              ? t("Check records before resubmitting.") + " " + pending.error
+              ? t("Check records before resubmitting.") + " " + (pending.error||"")
               : t(
                   pending.state === "waiting"
                     ? "Waiting for connection"
                     : "Please wait…",
                 )}{" "}
+            {pending.action==="register" && pending.state==="failed" && <>
+              <Button label="Review register" click={()=>open("roster",{id:pending.body.session})}/>
+              {online && <Button label="Confirm and submit" click={()=>{if(confirm(t("Confirm this update for your institution?")))queue({...pending,state:"waiting"})}}/>}
+            </>}
             {pending.state !== "sending" && (
               <Button
                 label="Discard pending submission"
@@ -722,6 +767,14 @@ function Shell({
     University: "Administration",
     Privacy: "Account",
   };
+  const navigation = me.role==="admin" ? [
+    ["Overview","Overview","Inbox"],["Academic management","Attendance","Timetable","University"],
+    ["People","Directory"],["Student success","Requests","Student services","Support"],
+    ["Reports","Reports","Insights"],["Governance","Connections","Audit","Privacy","Settings"]
+  ] : [];
+  for(const [title,first] of navigation)groups[first]=title;
+  if(navigation.length){delete groups.University; delete groups.Privacy}
+  const ordered=navigation.length?navigation.flatMap(g=>g.slice(1)).filter(k=>tabs.includes(k)):tabs;
   return (
     <>
       <a className="skip" href="#app">
@@ -751,7 +804,7 @@ function Shell({
             </button>
           </div>
           <nav aria-label={t("Workspace")}>
-            {tabs.map((s) => {
+            {ordered.map((s) => {
               const Icon = routes[s][1];
               return (
                 <React.Fragment key={s}>
@@ -875,7 +928,7 @@ function Shell({
         )}
       </main>
       <footer>
-        <span>EdUTEND 5.0</span>
+        <span>EdUTEND 6.0</span>
         <span>{t("South African Standard Time")}</span>
       </footer>
     </>

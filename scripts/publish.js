@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const files = [
   "index.html",
+  "EdUTEND-6.0.html",
   "portal.html",
   "icon.svg",
   "campus.svg",
@@ -39,3 +40,4 @@ for (const name of [
 ])
   fs.copyFileSync("public/vendor/" + name, "dist/vendor/" + name);
 fs.copyFileSync("dist/portal.html", "dist/setup.html");
+fs.copyFileSync("dist/index.html","dist/universities.html");

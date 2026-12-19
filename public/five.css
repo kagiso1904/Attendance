@@ -1578,3 +1578,56 @@ body:has(.hero) header .brand {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Institutional workspace */
+.uniGuide header,.uniGuide .intro{width:100%}
+.uniGuide header{justify-content:space-between}
+.guideSteps{background:#103b37;color:#fffdf7;padding:clamp(22px,4vw,54px);border-radius:18px;line-height:1.6}
+.guideSteps h2{font:500 clamp(28px,3vw,46px)/1.12 var(--serif);margin:0 0 1em}
+.guideSteps h3{color:#f6d48f;margin-bottom:0}
+.guideSteps p{color:#edf5ef;margin:.5em 0 1.5em}
+.guideSteps h3,.guideSteps a{border-top:1px solid #ffffff38;padding-top:16px;display:block}
+.uniGuide .copy h1{font-size:clamp(36px,5.4vw,80px)}
+.uniGuide .links a{white-space:normal}
+.signed .welcome{padding:clamp(18px,1.6vw,28px);gap:16px;border-radius:14px;background-color:var(--green)}
+.signed .welcome h2{font-size:clamp(25px,2.35vw,38px);margin:7px 0 4px}
+.signed .heroButtons{margin-top:15px}
+.signed .nextSlot{padding:14px 18px;gap:5px}
+.signed .numbers button{padding-block:16px}
+.signed .numbers strong{font-size:clamp(25px,2.1vw,34px)}
+.signed .caution{border-inline-start:4px solid #c38c27}
+.signed .exportBar{margin:18px 0;align-items:center;flex-wrap:wrap}
+.exportBar span{margin-right:auto;font-weight:600}
+.trendTable{margin:10px 0;font-size:14px}
+.trendTable table{width:100%;min-width:0}
+.signed .trendTable :is(th,td){padding:7px;white-space:normal}
+.signed .sectionRail{flex-wrap:wrap;gap:6px}
+.signed .sectionRail button{white-space:normal;text-align:left}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #1274bf;outline-offset:3px;box-shadow:0 0 0 3px white}
+@media(max-width:700px){
+ .signed .welcome{padding:17px;align-items:stretch}
+ .signed .welcome h2{font-size:25px}
+ .signed .welcome p{font-size:13px}
+ .signed .nextSlot{min-width:0;width:100%;padding:12px}
+ .signed .heroButtons{gap:7px}
+ .signed .heroButtons button{flex:1;padding:8px 10px;justify-content:center;overflow-wrap:anywhere}
+ .signed .sectionRail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .signed .sectionRail button{min-width:0;overflow-wrap:anywhere}
+ .front footer{flex-wrap:wrap}
+ .uniGuide .intro{display:flex;flex-direction:column;gap:30px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){button,.panel,.welcome{border:1px solid ButtonText}}
+@media print{
+ body.printingReport #root{display:none!important}
+ body.printingReport .printReport{display:table!important;width:100%;font:10pt sans-serif;color:black;table-layout:fixed}
+ .printReport tr:nth-child(-n+2){font-weight:bold}
+ .printReport td{white-space:normal;overflow-wrap:anywhere;padding:5px}
+}
+.handbook{background:#fbf9f2;color:#103b37;font:17px/1.65 system-ui,sans-serif;margin:0}
+.handbook main{width:min(86%,780px);margin:5vh auto}
+.handbook h1,.handbook h2{font-family:Georgia,serif;line-height:1.2;break-after:avoid}
+.handbook h1{font-size:clamp(36px,6vw,62px)}
+.handbook h2{margin-top:1.6em;padding-top:.8em;border-top:1px solid #c2af7e}
+@media print{.handbook{font-size:10pt;background:white}.handbook main{width:100%;margin:0}}

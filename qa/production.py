@@ -59,5 +59,24 @@ with sync_playwright() as p:
     page.locator('.dataView th button').first.click()
     page.locator('.tableTools summary').click()
     page.locator('.tableTools input[type=checkbox]').last.uncheck()
+    import csv
+    with page.expect_download() as dl:
+        page.get_by_role("button",name="CSV",exact=True).click()
+    with dl.value.path().open(encoding="utf-8-sig") as file:
+        matrix=list(csv.reader(file))
+    assert len(matrix)==3 and "CSC201" in matrix[2][0] and len(matrix[2])==4, matrix
+    assert matrix[0][4]=="Selected"
+    page.locator(".dataView tbody input").first.uncheck()
+    with page.expect_download() as dl:
+        page.get_by_role("button",name="CSV",exact=True).click()
+    with dl.value.path().open(encoding="utf-8-sig") as file:
+        matrix=list(csv.reader(file))
+    assert len(matrix)==3 and matrix[0][4]=="Filtered rows"
+    page.goto(origin+"/universities.html")
+    for code in ["en","zu","xh","af","st"]:
+        page.select_option("#locale",code)
+        page.set_viewport_size({"width":360,"height":800})
+        assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    assert page.request.get(origin+"/EdUTEND-6.0.html").status==200
     assert not errors,errors
     print("Public routes, mobile languages, private setup separation, notification drawer, graph, table controls passed")

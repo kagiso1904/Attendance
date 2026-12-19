@@ -234,7 +234,7 @@ export function Access({ me, refresh, logout }: AccessProps) {
         </section>
       </main>
       <footer>
-        <span>EdUTEND 5.0</span>
+        <span>EdUTEND 6.0</span>
         <span role="status" id="health" className={service?.ok ? "online" : ""}>
           {t(
             !service

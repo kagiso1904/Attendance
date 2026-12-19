@@ -33,7 +33,7 @@ with sync_playwright() as p:
    nav('University');page.locator('[name=title]').fill('Demo institution');click('Update header')
    page.locator('.brand').filter(has_text='Demo institution').wait_for()
    nav('Insights');assert page.locator('.statline').count()
-  print(role,'5.0 flows passed')
+  print(role,'6.0 flows passed')
   if role=='admin':
    nav('Connections')
    assert page.locator('article button:disabled').count()>=11

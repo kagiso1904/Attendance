@@ -1,5 +1,23 @@
 import { Language, t, lang } from "./core";
 export function Landing() {
+  if(location.pathname.startsWith("/universities")) return <main id="app" className="bound uniGuide">
+    <header><a className="brand" href="/"><img width="39" height="46" src="/icon.svg" alt=""/>EdUTEND</a><Language/></header>
+    <section className="intro"><div className="copy">
+      <p className="kicker">{t("For universities")}</p>
+      <h1>{t("Start with one faculty.")}</h1>
+      <p className="lead">{t("Compare registers, review attendance disputes and agree on support procedures before a wider rollout.")}</p>
+      <div className="links"><a className="cta" href="/EdUTEND-6.0.html" download>{t("Download the guide in English")} ↓</a></div>
+    </div><div className="guideSteps">
+      <h2>{t("University guide")}</h2>
+      <h3>01 · {t("Attendance")}</h3>
+      <p>{t("Only completed classes count. Late arrivals count as present. Approved absences are excluded.")}</p>
+      <h3>02 · {t("Student services")}</h3>
+      <p>{t("EdUTEND records enrolments, class attendance and support requests. Teaching staff can review their classes. Advisors can see cases assigned to them. Your university manages record retention.")}</p>
+      <h3>03 · {t("Connections")}</h3>
+      <p>{t("University systems stay disconnected until approval.")}</p>
+      <a href="/EdUTEND-6.0.html" lang="en">Read the institutional guide in English →</a>
+    </div></section>
+  </main>;
   return (
     <>
       <a className="skip" href="#app">
@@ -11,7 +29,7 @@ export function Landing() {
           EdUTEND
         </a>
         <div className="anchors">
-          <a href="#campus">{t("Who uses EdUTEND")} </a>
+          <a href="/universities.html">{t("For universities")} </a>
           <a href="#access">{t("Getting started")} </a>
           <a href="#help">{t("Help")} </a>
         </div>
@@ -173,6 +191,7 @@ export function Landing() {
           <img src="/icon.svg" alt="" width="32" height="38" />
           EdUTEND
         </a>
+        <a href="/universities.html">{t("For universities")}</a>
         <span>{t("South African Standard Time")} </span>
         <a href="/portal.html">{t("Sign in")} </a>
       </footer>

@@ -16,7 +16,7 @@ import {
 } from "./core";
 import { Kind } from "./admin";
 import { Table } from "./tables";
-import { csvValue } from "./downloads";
+import { exportReport } from "./downloads";
 type Decoder = typeof import("jsqr").default;
 declare global {
   interface Window {
@@ -160,7 +160,7 @@ function Start({ slot, tutor = false }: { slot?: Row; tutor?: boolean }) {
           <Field label="Session title" name="label" />
         </>
       )}
-      <Kind />
+      {slot?.kind ? <><input type="hidden" name="kind" value={slot.kind}/><p>{t(slot.kind)}</p></> : <Kind initial={tutor?"Tutorial":"Lecture"}/>}
       <Field
         type="number"
         name="minutes"
@@ -392,7 +392,7 @@ function Projector({ row, close }: { row: Row; close: () => void }) {
           <p id="countdown">
             {t("New code in")} {seconds}s
           </p>
-          <strong id="live">
+          <strong id="live" role="status">
             {t("Attendance recorded for # of % students")
               .replace("#", String(qr.attended))
               .replace("%", String(qr.enrolled))}
@@ -421,28 +421,9 @@ function Projector({ row, close }: { row: Row; close: () => void }) {
     </>
   );
 }
-async function downloadRoster(session: string) {
-  await api("export", { report: "Roster", format: "roster" });
-  const { roster } = await api<{ roster: Row[] }>("roster", { session });
-  const blob = new Blob(
-    [
-      [
-        ["Name", "Email", "Status"].map(t).map(csvValue).join(","),
-        ...roster.map((r) =>
-          [r.name, r.email, t(r.status)].map(csvValue).join(","),
-        ),
-      ].join("\r\n"),
-    ],
-    { type: "text/csv;charset=utf-8" },
-  );
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "attendance-" + session + ".csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
 function Roster({ session, manual }: { session: string; manual: boolean }) {
-  const { me, draft } = useSession();
+  const { me, draft,filters,data } = useSession();
+  const [find,search]=useState("");
   const [rows, set] = useState<Row[]>(),
     [err, fail] = useState(""),
     [rev, refresh] = useState(0);
@@ -486,21 +467,22 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
               sessionStorage.setItem(
                 "edtDraft:" + me.id,
                 JSON.stringify({
-                  session,
+                  session,expires:Date.now()+3600000,
                   ids: new FormData(f).getAll("present"),
                 }),
               )
             }
           >
+            <label>{t("Find")}<input type="search" value={find} onChange={e=>search(e.target.value)}/></label>
             {remaining.map((x) => (
-              <label key={x.id} className="check">
+              <label key={x.id} hidden={![x.name,x.campus_id].join(" ").toLowerCase().includes(find.trim().toLowerCase())} className="check">
                 <input
                   type="checkbox"
                   name="present"
                   value={x.id}
                   defaultChecked={!!draft?.ids.includes(x.id)}
                 />
-                {x.name}
+                {x.name} {x.campus_id}
               </label>
             ))}
             <Field
@@ -525,11 +507,20 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
       </p>
       <div className="actions">
         <Button label="Refresh" click={() => refresh(rev + 1)} />
-        <Button label="Export CSV" click={() => downloadRoster(session)} />
+
       </div>
       <Table
-        head={["Student", "Email", "Status"]}
-        rows={rows.map((r) => [r.name, r.email, r.status])}
+        tools
+        head={["Student","University ID", "Email", "Status"]}
+        rows={rows.map((r) => [r.name,r.campus_id||"—", r.email, r.status])}
+        actions={(matrix,scope)=><div className="actions exportBar">
+          <span role="status">{t(scope)} · {t("Row count")} {matrix.length-1}</span>
+          {matrix.length>1 && <Button label="Export CSV" click={async()=>{
+            await api("export",{report:"Roster",format:"roster",scope,count:matrix.length-1,term:filters.term,queuedBy:me.id});
+            const item=data.sessions.find(s=>s.id===session);
+            await exportReport("csv","Roster",matrix,me,filters,scope,[item?.code||"",item?.label||"",session]);
+          }}/>}
+        </div>}
       />
       <Form
         action="correct"
@@ -605,6 +596,7 @@ export function Detail({
             extra={{ student: row.student_id, module: row.module_id }}
             submit="Save note"
           >
+            <Field label="Next review" name="due" type="date" required={false}/>
             <Field label="Private staff note" name="note" maxLength={500} />
             <Select label="State" name="state" list={["Open", "Resolved"]} />
           </Form>

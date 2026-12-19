@@ -131,20 +131,20 @@ async function handler(req, res) {
       );
     if (req.method !== "POST") {
       if (req.method === "GET") {
+        const start=Date.now();
         try {
-          await db().query(
-            "SELECT palette FROM institutions, revisions WHERE version=4 LIMIT 1",
-          );
+          if (!(await db().query("SELECT version FROM revisions WHERE version=6")).rowCount) throw Error("Service unavailable");
           const exists = (await db().query("SELECT 1 FROM users LIMIT 1"))
             .rowCount;
           return res.status(200).json({
             service: "EdUTEND",
-            version: "5.0",
+            version: "6.0",
             sso: require("../lib/sso").enabled,
             database: "ready",
             setupAvailable: !exists && Boolean(process.env.EDUTEND_SETUP_HASH),
           });
-        } catch {
+        } catch (err) {
+          console.warn("EdUTEND health", {code:err.code || err.name, durationMs:Date.now()-start});
           return res.status(503).json({
             service: "EdUTEND",
             database: "not configured or unavailable",
@@ -271,9 +271,10 @@ async function handler(req, res) {
         };
         break;
 
+      case "report.page":
       case "dashboard":
         out = await require("../lib/dashboard").dashboard(c, u, b);
-        if (u.role === "admin")
+        if (action === "dashboard" && u.role === "admin")
           out.connections = require("../lib/connections").available(u);
         break;
       case "policy":
@@ -298,9 +299,10 @@ async function handler(req, res) {
           if (action === "schedule") {
             const start = new Date(b.start + "+02:00");
             if (!Number.isFinite(+start)) fail(400, "Check scheduled date");
+            if(b.kind && !require("../lib/campus").types.includes(b.kind)) fail(400,"Unknown activity");
             await c.query(
-              "INSERT INTO timetable(module_id,label,room,starts_at) VALUES($1,$2,$3,$4)",
-              [b.module, text(b.label), text(b.room), start],
+              "INSERT INTO timetable(module_id,label,room,starts_at,kind) VALUES($1,$2,$3,$4,$5)",
+              [b.module, text(b.label), text(b.room), start,b.kind||"Lecture"],
             );
           } else {
             await one(
@@ -317,8 +319,8 @@ async function handler(req, res) {
               if (!["Open", "Resolved"].includes(b.state))
                 fail(400, "Choose state");
               await c.query(
-                "INSERT INTO followups(module_id,student_id,author,note,state) VALUES($1,$2,$3,$4,$5)",
-                [b.module, b.student, u.id, text(b.note, 500), b.state],
+                "INSERT INTO followups(module_id,student_id,author,note,state,due) VALUES($1,$2,$3,$4,$5,$6)",
+                [b.module, b.student, u.id, text(b.note, 500), b.state,b.state==="Open"&&b.due||null],
               );
             } else {
               roles(u, "admin");
@@ -383,6 +385,24 @@ async function handler(req, res) {
         });
         break;
 
+      case "account.manage": {
+        roles(u,"admin");
+        out=await tx(async c=>{
+          const target=await one(c,"SELECT id FROM users WHERE institution_id=$1 AND id=$2 AND role IN ('student','lecturer') FOR UPDATE",[u.institution_id,id(b.user)]);
+          if(b.operation==="Suspend" || b.operation==="Reactivate"){
+            await c.query("UPDATE users SET active=$2 WHERE id=$1",[target.id,b.operation==="Reactivate"]);
+          }else if(b.operation==="University ID"){
+            await c.query("UPDATE users SET campus_id=$2 WHERE id=$1",[target.id,text(b.identifier,48)]);
+          }else if(b.operation==="Reset password"){
+            if(!s.passwordValid(b.password)) fail(400,"Initial password must contain 12–128 characters");
+            await c.query("UPDATE users SET password_hash=$2,must_change=true WHERE id=$1",[target.id,await s.hashPassword(b.password)]);
+          }else fail(400,"Invalid field");
+          await c.query("DELETE FROM auth_sessions WHERE user_id=$1",[target.id]);
+          await audit(c,u,action,{user:target.id,operation:b.operation});
+          return {ok:true};
+        });
+        break;
+      }
       case "user.create": {
         roles(u, "admin");
         const email = text(b.email, 254).toLowerCase();
@@ -396,8 +416,8 @@ async function handler(req, res) {
         out = await tx(async (c) => {
           const r = await one(
             c,
-            "INSERT INTO users(institution_id,name,email,role,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id",
-            [u.institution_id, text(b.name, 120), email, b.role, hash],
+            "INSERT INTO users(institution_id,name,email,role,password_hash,campus_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+            [u.institution_id, text(b.name, 120), email, b.role, hash,b.identifier?text(b.identifier,48):null],
           );
           await audit(c, u, action, { user: r.id });
           return r;
@@ -463,8 +483,8 @@ async function handler(req, res) {
           if (b.slot)
             await one(
               c,
-              "UPDATE timetable SET session_id=$1 WHERE id=$2 AND module_id=$3 AND session_id IS NULL RETURNING id",
-              [r.id, id(b.slot), b.module],
+              "UPDATE timetable SET session_id=$1 WHERE id=$2 AND module_id=$3 AND session_id IS NULL AND (kind IS NULL OR kind=$4) RETURNING id",
+              [r.id, id(b.slot), b.module,kind],
             );
           await audit(c, u, action, r);
           return r;
@@ -549,7 +569,7 @@ async function handler(req, res) {
         out = {
           roster: await rows(
             c,
-            "SELECT u.id,u.name,u.email,a.status IS NOT NULL AS recorded,COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<now() THEN 'absent' ELSE 'pending' END) status FROM roster_members e JOIN users u ON u.id=e.student_id JOIN class_sessions s ON s.id=e.session_id LEFT JOIN attendance a ON a.student_id=u.id AND a.session_id=s.id WHERE s.id=$1 ORDER BY u.name",
+            "SELECT u.id,u.name,u.email,u.campus_id,a.status IS NOT NULL AS recorded,COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<now() THEN 'absent' ELSE 'pending' END) status FROM roster_members e JOIN users u ON u.id=e.student_id JOIN class_sessions s ON s.id=e.session_id LEFT JOIN attendance a ON a.student_id=u.id AND a.session_id=s.id WHERE s.id=$1 ORDER BY u.name",
             [a.id],
           ),
         };

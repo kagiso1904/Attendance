@@ -4,11 +4,13 @@ import { DataView } from "./workspace";
 export function Table({
   head,
   rows,
+  actions,
   tools = false,
 }: {
   head: string[];
   rows: React.ReactNode[][];
   tools?: boolean;
+  actions?: (rows:string[][],scope:string)=>React.ReactNode;
 }) {
   const { me, tab } = useSession();
   const [order, sort] = useState({ i: -1, dir: 1 }),
@@ -32,6 +34,7 @@ export function Table({
     return (
       <div className="dataView">
         <DataView
+          actions={actions}
           key={head.join()}
           storage={["edtCols", me.id, tab, ...head].join(":")}
           head={head}

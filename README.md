@@ -1,4 +1,10 @@
-# EdUTEND 5.0
+# EdUTEND 6.0
+
+The public university evaluation and operations guide is at /universities.html and /EdUTEND-6.0.html. Run node qa/measure.js for the isolated 5,000-student response-size and report pagination checks. Only the explicit scripts/publish.js allowlist ships to the static site.
+
+Before upgrading a v4 database apply the additive SQL following the version 4 marker in db/schema.sql in a transaction. The v6 gate checks the revision, authenticated workflows and rollback. The new identifier is optional, unique per institution and case-insensitive. Suspending a non-admin account or changing its credentials or ID revokes all sessions. Personal support content is only visible to its student and assigned adviser. Use an approved referral route for sensitive details.
+
+Reports export visible columns and selected or filtered records across local pages. Large individual, student, support, intervention and absence lists use server batches. A complete CSV requests consecutive batches of 250. Reports reflect live changes. Freeze edits during formal extraction and reconcile the exported count with the source before distribution. No automatic eligibility decisions, institutional write-back or external messaging are enabled.
 
 A South African university attendance workspace for administrators, lecturers and students. Original EdUTEND project credited to Code Crafters / Kay-M (MIT).
 ## University release
@@ -106,7 +112,7 @@ For OIDC, leave EDUTEND_INSTITUTIONAL_SSO unset until written approval. After va
 
 The local five-language catalogue covers the main workspaces, sign-in, actions, report headings and common validation messages. Keep free-text submissions and institution-defined terminology in the original language. Some dynamic and provider responses can appear in English. Run qa/languages.py on the local test server to check narrow layouts and option values. Confirm terminology with native speakers before formal adoption. Inbox checks are opt-in per tab and pause when hidden, offline or in low-data mode.
 
-A disconnected lecturer can submit a previously loaded register for one automatic attempt on reconnect. Students can queue an attendance dispute for review. Keep the same tab open. Reloading loses the pending payload. Only draft identifiers survive a reload in session storage. After a failed attempt check the server record before submitting again. Never infer presence from a saved code.
+A disconnected lecturer can submit a previously loaded register for one automatic attempt on reconnect. Students can queue an attendance dispute for review. Keep the same tab open. Reloading requires manual review of a pending register. Register submissions are kept in session storage for up to one hour of active portal time, checked on reopening and removed on sign-out. A dispute payload does not survive reload. After a failed attempt check the server record before submitting again. Never infer presence from a saved code.
 
 ### Operational review
 

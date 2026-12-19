@@ -69,4 +69,12 @@ SELECT r.session_id,r.student_id,s.module_id,s.starts_at,
 CASE WHEN s.cancelled THEN 'cancelled' ELSE COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<=now() THEN 'absent' ELSE 'open' END) END AS status
 FROM roster_members r JOIN class_sessions s ON s.id=r.session_id LEFT JOIN attendance a USING(session_id,student_id);
 INSERT INTO revisions VALUES(4) ON CONFLICT DO NOTHING;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS campus_id varchar(48);
+CREATE UNIQUE INDEX IF NOT EXISTS campus_identifier ON users(institution_id,lower(campus_id)) WHERE campus_id IS NOT NULL;
+ALTER TABLE timetable ADD COLUMN IF NOT EXISTS kind text CHECK(kind IN ('Lecture','Tutorial','Practical','Placement'));
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS due date;
+CREATE INDEX IF NOT EXISTS case_queue ON student_cases(institution_id,stage,due);
+CREATE INDEX IF NOT EXISTS timetable_module ON timetable(module_id,starts_at);
+CREATE INDEX IF NOT EXISTS followup_lookup ON followups(module_id,created_at DESC);
+INSERT INTO revisions VALUES(6) ON CONFLICT DO NOTHING;
 COMMIT;

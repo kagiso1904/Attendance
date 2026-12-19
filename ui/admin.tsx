@@ -18,8 +18,8 @@ import {
 import { Table } from "./tables";
 import { campusContracts } from "./providers";
 export const kinds = ["Lecture", "Tutorial", "Practical", "Placement"];
-export function Kind() {
-  return <Select label="Activity" name="kind" list={kinds} initial="Lecture" />;
+export function Kind({initial="Lecture"}:{initial?:string}) {
+  return <Select label="Activity" name="kind" list={kinds} initial={initial} />;
 }
 export function People({
   role,
@@ -316,16 +316,20 @@ export function Admin() {
           />
         </Form>
         <Pager name="users" />
+        <details><summary>{t("Manage account")}</summary>
+          <AccountForm rows={d.users.slice(0,25).filter(r=>r.role!=="admin")} />
+        </details>
         <h3>{t("Registered users")}</h3>
         <Table
-          head={["Name", "Email", "Role"]}
-          rows={d.users.slice(0, 25).map((p) => [p.name, p.email, p.role])}
+          head={["Name", "Email", "Role","University ID","Status"]}
+          rows={d.users.slice(0, 25).map((p) => [p.name, p.email, p.role,p.campus_id||"—",t(p.active===false?"Suspended":"Active")])}
         />
       </>
     );
     items["Register a user"] = (
       <Form action="user.create" submit="Create account">
         <Field label="Full name" name="name" />
+        <Field label="University ID" name="identifier" maxLength={48} required={false}/>
         <Field label="Email" type="email" name="email" />
         <Select
           name="role"
@@ -507,6 +511,7 @@ const actions: Record<string, string> = {
   withdraw: "End enrolment",
   enrol: "Enrol student",
   import: "Import new students",
+  "account.manage":"Manage account",
   "user.create": "Create account",
   "module.create": "Create module",
   "session.create": "Open session",
@@ -536,6 +541,7 @@ function auditAction(code: string) {
   return Object.hasOwn(actions, code) ? t(actions[code]) : code;
 }
 const fields: Record<string, string> = {
+  operation:"Action",scope:"Report",term:"Academic term",
   id: "Record ID",
   module: "Module",
   session: "Session",
@@ -574,6 +580,7 @@ function AuditDetails({ details }: { details: Row }) {
             ? JSON.stringify(value)
             : String(value);
         const display = [
+          "scope","operation",
           "state",
           "status",
           "duty",
@@ -595,4 +602,19 @@ function AuditDetails({ details }: { details: Row }) {
       })}
     </details>
   );
+}
+
+function AccountForm({rows}:{rows:Row[]}){
+  const [operation,set]=useState("University ID");
+  return <Form action="account.manage" submit="Confirm and submit">
+    <Select name="user" label="Account" list={rows.map(r=>[r.id,r.name+" · "+r.email])}/>
+    <label>{t("Action")}
+      <select name="operation" value={operation} onChange={e=>set(e.target.value)}>
+        {["University ID","Suspend","Reactivate","Reset password"].map(x=><option value={x} key={x}>{t(x)}</option>)}
+      </select>
+    </label>
+    {operation==="University ID" && <Field label="University ID" name="identifier" maxLength={48}/>}
+    {operation==="Reset password" && <Field label="Password" name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password"/>}
+    <p>{t("This ends all sessions for the selected account.")}</p>
+  </Form>
 }

@@ -105,6 +105,7 @@ export interface Dashboard {
   trends: Row[];
   brand: Row;
   workload: Row[];
+  summary?: Row[];
   report: Row[];
   absenceReport?: Row[];
   duties: Row[];
@@ -127,6 +128,8 @@ export type Filters = {
   sessions?: number;
   logs?: number;
   requests?: number;
+  cases?: number;
+  inbox?: number;
 };
 export type Model = {
   me: Account;
@@ -445,7 +448,7 @@ export function Button({
 export function Pager({
   name,
 }: {
-  name: "sessions" | "logs" | "users" | "requests";
+  name: "sessions" | "logs" | "users" | "requests" | "cases" | "inbox";
 }) {
   const { filters, filter, data } = useSession(),
     p = filters[name] || 0;

@@ -567,4 +567,35 @@ Review requested|Kucelwe ukuhlolwa|Kucelwe uphononongo|Ho kopiloe tlhahlobo|Hers
 Request submitted|Isicelo sithunyelwe|Isicelo sithunyelwe|Kopo e rometsoe|Versoek ingedien
 Announcement sent|Isimemezelo sithunyelwe|Isaziso sithunyelwe|Tsebiso e rometsoe|Aankondiging gestuur
 Register submitted|Irejista ithunyelwe|Irejista ithunyelwe|Rejisetara e rometsoe|Register ingedien
-Class scheduled|Ikilasi lihleliwe|Iklasi icwangcisiwe|Tlelase e reriloe|Klas geskeduleer`;
+Class scheduled|Ikilasi lihleliwe|Iklasi icwangcisiwe|Tlelase e reriloe|Klas geskeduleer
+There may be too few scheduled classes to reach your target. Check the timetable with your lecturer.|Amakilasi ahleliwe angase anganele ukufinyelela umgomo wakho. Hlola uhlelo nothisha wakho.|Iiklasi ezicwangcisiweyo zisenokunganeli ukufikelela usukelo lwakho. Jonga isicwangciso seeklasi nomhlohli wakho.|Litlelase tse reriloeng li ka 'na tsa se lekane ho fihlela sepheo sa hao. Hlahloba lenaneo le morupeli oa hao.|Daar is dalk te min klasse geskeduleer om jou teiken te bereik. Gaan die rooster saam met jou dosent na.
+Scheduled classes remaining|Amakilasi ahleliwe asele|Iiklasi ezicwangcisiweyo eziseleyo|Litlelase tse reriloeng tse setseng|Oorblywende geskeduleerde klasse
+Current batch|Iqoqo lamanje|Iqela langoku|Sehlopha sa hona joale|Huidige groep
+Full report|Umbiko ophelele|Ingxelo epheleleyo|Tlaleho e felletseng|Volledige verslag
+Filtered rows|Imigqa ehlungiwe|Imiqolo ehluziweyo|Mela e sefiloeng|Gefiltreerde rye
+Export all batches as CSV?|Thumela wonke amaqoqo njengefayela le-CSV?|Khuphela onke amaqela kwifayile ye-CSV?|Boloka lihlopha tsohle faeleng ea CSV?|Voer alle groepe as CSV uit?
+Assign an adviser first.|Qala ngokwabela umeluleki.|Qala ngokwabela umcebisi.|Abela moeletsi pele.|Wys eers ’n adviseur toe.
+Manage account|Phatha i-akhawunti|Lawula iakhawunti|Laola akhaonto|Bestuur rekening
+Suspended|Kumiswe okwesikhashana|Inqunyanyisiwe|E emisitsoe ka nakoana|Opgeskort
+Active|Iyasebenza|Iyasebenza|E sebetsa|Aktief
+University ID|Inombolo yasenyuvesi|Inombolo yaseyunivesithi|Nomoro ea univesithi|Universiteitsnommer
+This ends all sessions for the selected account.|Lokhu kuzokhipha i-akhawunti ekhethiwe kuwo wonke amadivayisi.|Oku kukhupha iakhawunti ekhethiweyo kuzo zonke izixhobo.|Sena se ntša akhaonto e khethiloeng lisebelisoa tsohle.|Dit meld die gekose rekening op alle toestelle af.
+New enrolments|Abasanda kubhalisa|Abasanda kubhalisa|Bangolisi ba bacha|Nuwe inskrywings
+Reactivate|Vula futhi|Vula kwakhona|Kenya tšebetsong hape|Heraktiveer
+Suspend|Misa okwesikhashana|Nqumamisa|Emisa ka nakoana|Skort op
+Reset password|Setha iphasiwedi kabusha|Seta kwakhona igama lokugqitha|Seta phasewete bocha|Stel wagwoord terug
+Unchanged|Akushintshile|Akutshintshanga|Ha ho phetoho|Onveranderd
+Send on reconnect? This tab keeps the register for one hour. After reloading, check the register before sending.|Thumela uma uxhuma futhi? Le thebhu igcina irejista ihora elilodwa. Uma uvula ikhasi kabusha, hlola irejista ngaphambi kokuyithumela.|Thumela xa uqhagamshela kwakhona? Le thebhu igcina irejista iyure enye. Xa uphinda uvula iphepha, jonga irejista phambi kokuyithumela.|Romela ha khokahano e khutla? Leqephe lena le boloka rejisetara hora e le 'ngoe. Ha le buloa bocha, hlahloba rejisetara pele u e romela.|Stuur sodra die verbinding herstel is? Hierdie oortjie hou die register vir een uur. Gaan die register na voor jy dit stuur as jy die bladsy herlaai.
+Attendance records|Amarekhodi obukhona|Iirekhodi zobukho|Lirekoto tsa boteng|Bywoningsrekords
+Review the changes again.|Hlola izinguquko futhi.|Hlola utshintsho kwakhona.|Hlahloba liphetoho hape.|Gaan die veranderinge weer na.
+Academic management|Ukuphathwa kwezifundo|Ulawulo lwezifundo|Tsamaiso ea lithuto|Akademiese bestuur
+People|Abantu|Abantu|Batho|Mense
+Student success|Impumelelo yabafundi|Impumelelo yabafundi|Katleho ea baithuti|Studentesukses
+Governance|Ukuphatha nokwengamela|Ulawulo nokongamela|Puso le bolebeli|Bestuur en toesig
+For universities|Okwamanyuvesi|Eyeeyunivesithi|Bakeng sa liunivesithi|Vir universiteite
+University guide|Umhlahlandlela wamanyuvesi|Isikhokelo seeyunivesithi|Tataiso ea liunivesithi|Universiteitsgids
+Download the guide in English|Landa umhlahlandlela wesiNgisi|Khuphela isikhokelo sesiNgesi|Khoasolla tataiso ea Senyesemane|Laai die Engelse gids af
+Start with one faculty.|Qala ngefakhalthi eyodwa.|Qala ngefakhalthi enye.|Qala ka lefapha le le leng.|Begin met een fakulteit.
+Compare registers, review attendance disputes and agree on support procedures before a wider rollout.|Qhathanisa amarejista, buyekeza izikhalazo ngobukhona bese nivumelana ngezindlela zokweseka ngaphambi kokwandisa ukusetshenziswa.|Thelekisa iirejista, phonononga izikhalazo zobukho nize nivumelane ngeendlela zenkxaso ngaphambi kokwandisa ukusetyenziswa.|Bapisa lirejisetara, hlahloba litletlebo tsa boteng le lumellane ka mekhoa ea tšehetso pele le atolosa tšebeliso.|Vergelyk registers, ondersoek bywoningsgeskille en kom ooreen oor ondersteuning voordat die stelsel verder uitgerol word.
+University systems stay disconnected until approval.|Amasistimu enyuvesi awaxhunyaniswa kuze kube kugunyaziwe.|Iinkqubo zeyunivesithi zihlala zingaqhagamshelwanga de kuvunywe.|Litsamaiso tsa univesithi ha li hokahane ho fihlela tumello e fanoa.|Universiteitstelsels bly ontkoppel totdat goedkeuring verleen is.
+Only your assigned adviser can read personal support details. Administrators can read other requests. Leave out medical details and identity numbers.|Umeluleki owabelwe wena kuphela ongafunda imininingwane yosizo lomuntu siqu. Abaphathi bangafunda ezinye izicelo. Ungafaki imininingwane yezempilo noma izinombolo zomazisi.|Ngumcebisi owabelwe wena kuphela onokufunda iinkcukacha zenkxaso yobuqu. Abalawuli banokufunda ezinye izicelo. Ungafaki iinkcukacha zonyango okanye iinombolo zezazisi.|Ke moeletsi eo u mo abetsoeng feela ea ka balang lintlha tsa tšehetso ea botho. Batsamaisi ba ka bala likopo tse ling. Siea lintlha tsa bongaka le linomoro tsa boitsebiso.|Net jou aangewese adviseur kan besonderhede van persoonlike ondersteuning lees. Administrateurs kan ander versoeke lees. Laat mediese besonderhede en identiteitsnommers uit.`;
