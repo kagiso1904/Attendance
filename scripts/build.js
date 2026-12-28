@@ -25,11 +25,13 @@ for (const task of [
   "scripts/publish.js",
 ])
   cp.execFileSync(process.execPath, [task], { stdio: "inherit" });
-cp.execFileSync(process.execPath, ["--test"], { stdio: "inherit" });
+cp.execFileSync(process.execPath, ["--test", "--test-concurrency=1"], {
+  stdio: "inherit",
+});
 console.log("EdUTEND build verified");
 // Preview builds never use institutional credentials.
 if (process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production") {
-  cp.execFileSync(process.execPath, ["scripts/verify-db.js"], {
+  cp.execFileSync(process.execPath, ["scripts/check-db-readiness.js"], {
     stdio: "inherit",
   });
 }

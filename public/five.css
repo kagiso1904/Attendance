@@ -1649,3 +1649,83 @@ body:has(.hero) header .brand {
 .pilotBrief input{margin-top:6px;background:white;color:#103b37}
 .pilotBrief button{grid-column:1/-1;max-width:100%;white-space:normal}
 @media(max-width:760px){.pilotBrief,.pilotBrief form{grid-template-columns:minmax(0,1fr)}}
+
+/* Institution evaluation: compact locally generated decision brief. */
+.pilotBrief{display:block;padding:40px 0 60px}
+.pilotComposer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(22px,4vw,60px);align-items:start}
+.pilotIntro{min-width:0}
+.pilotNote{font-size:14px;line-height:1.5;color:#38564b;border-left:3px solid #9cb8a3;padding-left:12px}
+.pilotBrief form select,.pilotBrief form input{width:100%;min-width:0;background:#fff;color:#183b34;margin-top:6px}
+.pilotWide{grid-column:1/-1}
+.pilotPaper{background:#fff;color:#183831;max-width:960px;margin:34px auto 0;border:1px solid #c9d9ce;box-shadow:0 16px 52px #193e2c13;padding:clamp(18px,3vw,36px);border-radius:16px;overflow-wrap:anywhere}
+.pilotPaperHeader{display:flex!important;align-items:flex-start;justify-content:space-between;gap:12px;padding:0 0 12px!important;width:100%!important;position:static!important;min-height:0!important;border-bottom:1px solid #b8cebd}
+.pilotWordmark{font-weight:800;letter-spacing:.05em;color:#214e40}
+.pilotPaperHeader p{font-size:12px;margin:4px 0;color:#355d4d}
+.pilotTag{font-size:12px;font-weight:700;border:1px solid #bacdc1;padding:7px 10px;border-radius:99px;white-space:normal}
+.pilotPaper h2{font:600 clamp(24px,3.1vw,36px)/1.15 var(--serif);margin:15px 0}
+.pilotScope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;padding:12px;background:#edf5ee;border-radius:9px}
+.pilotScope dt{font-size:12px;color:#31564a;font-weight:700;margin:0}
+.pilotScope dd{margin:3px 0;font-weight:600;line-height:1.35}
+.pilotPaperSection,.pilotStop,.pilotDecision{margin:15px 0;min-width:0}
+.pilotPaper h3{font-size:15px;line-height:1.3;margin:0 0 7px;font-weight:800;color:#234e3e}
+.pilotPaper li,.pilotPaper p{line-height:1.43;font-size:13px}
+.pilotRoles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 15px;list-style:none;padding:0;margin:0}
+.pilotRoles li span{color:#416358}
+.pilotEvaluationGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pilotEvaluationGrid ul,.pilotEvaluationGrid ol{padding-left:19px;margin:0}
+.pilotEvaluationGrid li{margin:3px 0 5px}
+.pilotStop{background:#f5f2e6;border-left:3px solid #8b6c32;padding:12px}
+.pilotStop p,.pilotDecision p{margin:4px 0}
+.pilotDecision{border-top:1px solid #c0d3c7;padding-top:10px}
+.pilotDecision span{display:inline-block;margin-right:14px}
+.pilotGuideLink{margin:6px 0 0}
+.pilotControls{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:20px auto 0}
+.pilotControls button{width:auto;min-height:44px}
+@media(max-width:760px){
+ .pilotComposer,.pilotEvaluationGrid{grid-template-columns:minmax(0,1fr)}
+ .pilotScope{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pilotRoles{grid-template-columns:1fr}
+ .pilotPaper{border-radius:12px;padding:16px}
+ .pilotPaperHeader{flex-wrap:wrap}
+}
+@media print {
+ @page{size:A4;margin:12mm}
+ body.printingPilot,body.printingPilot #root,body.printingPilot .uniGuide,body.printingPilot .pilotBrief{background:#fff!important;color:#111!important;margin:0!important;padding:0!important;width:100%!important;max-width:none!important;height:auto!important;display:block!important;overflow:visible!important}
+ body.printingPilot .uniGuide>header,body.printingPilot .uniGuide>.intro,body.printingPilot .pilotComposer,body.printingPilot .pilotControls,body.printingPilot .pilotGuideLink{display:none!important}
+ body.printingPilot #pilotDecisionBrief{display:block!important;margin:0!important;padding:0!important;max-width:none!important;width:100%!important;border:0!important;box-shadow:none!important;background:white!important;color:#111!important;font:10pt/1.22 system-ui,sans-serif!important}
+ body.printingPilot .pilotPaperHeader{display:flex!important;padding-bottom:5pt!important}
+ body.printingPilot .pilotPaper h2{font-size:19pt!important;margin:9pt 0!important}
+ body.printingPilot .pilotPaper h3{font-size:11pt!important;margin:0 0 3pt!important}
+ body.printingPilot .pilotPaper p,body.printingPilot .pilotPaper li{font-size:9.5pt!important;line-height:1.25!important;margin:2pt 0!important}
+ body.printingPilot .pilotScope{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5pt 9pt!important;padding:6pt!important;margin:0 0 7pt!important}
+ body.printingPilot .pilotScope dt{font-size:8pt!important}
+ body.printingPilot .pilotScope dd{font-size:9.5pt!important;margin:2pt 0!important}
+ body.printingPilot .pilotRoles{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 7pt!important}
+ body.printingPilot .pilotEvaluationGrid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:9pt!important}
+ body.printingPilot .pilotPaperSection,body.printingPilot .pilotStop,body.printingPilot .pilotDecision{margin:7pt 0!important;break-inside:avoid}
+ body.printingPilot .pilotStop{padding:6pt!important}
+ body.printingPilot .pilotDecision{padding-top:5pt!important}
+ body.printingPilot .pilotTag{font-size:9pt!important}
+}
+
+.attendanceAlternative{border-left:3px solid var(--sage,#6a8f76);padding-left:12px;line-height:1.5}
+@media print{.printReport th,.printReport td{white-space:normal;overflow-wrap:anywhere;padding:5px}.printReport thead{display:table-header-group}.printReport th{text-align:left}}
+
+.accessActions{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:0}
+.accessActions select,.accessActions button{width:auto;min-height:44px;max-width:100%}
+@media(max-width:390px){.accessActions{gap:6px}.accessActions select{max-width:138px}}
+
+.institutionOnly{font-size:13px;line-height:1.55;margin-top:16px;max-width:44ch;color:#3a5b50}
+.evaluationCallout{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 auto 42px;padding:24px 28px;background:#e7efe7;color:#103b37;border:1px solid #c1d3c3;border-radius:14px}
+.evaluationCallout div{min-width:0;max-width:68ch}
+.evaluationCallout h2{font:600 clamp(23px,2.7vw,35px)/1.15 var(--serif);margin:5px 0 8px}
+.evaluationCallout p:not(.kicker){margin:0;line-height:1.5}
+.evaluationCallout .cta{flex-shrink:0;max-width:100%;white-space:normal}
+.front .pilotPaperHeader{height:auto!important;min-height:0!important;margin:0!important;gap:12px!important}
+@media(max-width:760px){.evaluationCallout{align-items:flex-start;flex-direction:column;padding:18px;margin-bottom:24px}.pilotEvaluationGrid{gap:3px}.pilotPaperSection,.pilotStop,.pilotDecision{margin:9px 0}.front .pilotPaperHeader{gap:7px!important}}
+@media print{
+ body.printingPilot .pilotScope{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body.printingPilot .pilotScope dd{hyphens:none;word-break:normal;overflow-wrap:anywhere}
+}
+
+@media print{.printReport tbody tr:first-child{font-weight:normal}.printReport thead th{font-weight:700}}

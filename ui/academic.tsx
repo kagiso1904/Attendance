@@ -256,6 +256,11 @@ export function Timetable() {
               "Save your timetable on a private device. Signing out removes the saved copy.",
             )}
           </p>
+          <p>
+            {t(
+              "Saved timetable details expire after 24 hours. Clear them before sharing this device.",
+            )}
+          </p>
           <Button label="Save timetable" click={() => execute("offline")} />
         </Panel>
       )}

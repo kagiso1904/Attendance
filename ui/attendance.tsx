@@ -8,6 +8,7 @@ import {
   Pager,
   Row,
   api,
+  ApiError,
   useSession,
   Select,
   t,
@@ -29,10 +30,13 @@ function decoder() {
     decodePromise = new Promise<Decoder>((resolve, reject) => {
       const s = document.createElement("script");
       s.src = "/vendor/jsqr.js";
-      s.onload = () =>
-        window.jsQR
-          ? resolve(window.jsQR)
-          : reject(Error("Camera unavailable"));
+      s.onload = () => {
+        if (window.jsQR) resolve(window.jsQR);
+        else {
+          decodePromise = undefined;
+          reject(Error("Camera unavailable"));
+        }
+      };
       s.onerror = () => {
         decodePromise = undefined;
         reject(Error("Connect to the internet to load this feature."));
@@ -59,6 +63,8 @@ function Camera({ close }: { close: () => void }) {
       v.srcObject = null;
     }
     async function scan() {
+      if (!navigator.mediaDevices?.getUserMedia)
+        throw Error("Camera unavailable");
       const decode = await decoder();
       if (done) return;
       feed = await navigator.mediaDevices.getUserMedia({
@@ -82,12 +88,22 @@ function Camera({ close }: { close: () => void }) {
           canvas.height = Math.round(
             (v.videoHeight * canvas.width) / v.videoWidth,
           );
-          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-          const qr = decode(
-            ctx.getImageData(0, 0, canvas.width, canvas.height).data,
-            canvas.width,
-            canvas.height,
-          );
+          let qr: ReturnType<Decoder>;
+          try {
+            ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+            qr = decode(
+              ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+              canvas.width,
+              canvas.height,
+            );
+          } catch {
+            stop();
+            close();
+            notify(
+              t("Camera scanning unavailable; paste the current code instead"),
+            );
+            return;
+          }
           if (qr) {
             stop();
             close();
@@ -184,6 +200,26 @@ function Start({ slot, tutor = false }: { slot?: Row; tutor?: boolean }) {
         max={240}
         defaultValue={slot ? 10 : 5}
       />
+      {data.parallelSessions && (
+        <fieldset className="securityReview">
+          <legend>{t("Parallel class authorisation")}</legend>
+          <label className="check">
+            <input type="checkbox" name="confirm_parallel" value="yes" />
+            {t("Confirm an approved parallel class.")}
+          </label>
+          <Field
+            label="Reason"
+            name="parallel_reason"
+            maxLength={300}
+            required={false}
+          />
+          <p>
+            {t(
+              "Only use this for a legitimately approved parallel class. Attendance records remain separate.",
+            )}
+          </p>
+        </fieldset>
+      )}
     </Form>
   );
 }
@@ -222,6 +258,11 @@ export function Attendance() {
               "Scan the QR code shown by your lecturer or enter the current attendance code.",
             )}
           </p>
+          <p className="attendanceAlternative">
+            {t(
+              "If you cannot use a phone, camera or connection, ask your lecturer to record attendance in the approved manual register.",
+            )}
+          </p>
           <button
             onClick={() =>
               low
@@ -237,7 +278,15 @@ export function Attendance() {
           </button>
           {camera && <Camera close={() => setCamera(false)} />}
           <Form action="checkin" submit="Submit attendance">
-            <Field name="token" label="Attendance code" autoComplete="off" />
+            <Field
+              name="token"
+              label="Attendance code"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={220}
+            />
           </Form>
         </Panel>
       )}
@@ -399,7 +448,7 @@ export function Attendance() {
   );
 }
 function Projector({ row, close }: { row: Row; close: () => void }) {
-  const { data, me, execute } = useSession();
+  const { data, me, execute, notify } = useSession();
   const [qr, set] = useState<Row>(),
     [seconds, tick] = useState(0),
     [error, fail] = useState("");
@@ -421,7 +470,8 @@ function Projector({ row, close }: { row: Row; close: () => void }) {
         if (cancelled) return;
         set(undefined);
         fail(reason(e));
-        if (!/closed/i.test(e instanceof Error ? e.message : ""))
+        // A revoked, forbidden or closed class must never keep polling.
+        if (!(e instanceof ApiError && [401, 403, 404, 409].includes(e.status)))
           timeout = window.setTimeout(update, 5000);
       }
     }
@@ -459,6 +509,17 @@ function Projector({ row, close }: { row: Row; close: () => void }) {
           <details>
             <summary>{t("Text code")}</summary>
             <code>{qr.token}</code>
+            <Button
+              label="Copy attendance code"
+              click={async () => {
+                try {
+                  await navigator.clipboard.writeText(qr.token);
+                  notify(t("Attendance code copied"));
+                } catch {
+                  notify(t("Select and copy the displayed text code."));
+                }
+              }}
+            />
           </details>
         </>
       ) : (
@@ -505,6 +566,28 @@ function Roster({ session, manual }: { session: string; manual: boolean }) {
   }, [session, rev]);
   if (err) return <p role="alert">{err}</p>;
   if (!rows) return <p>{t("Please wait…")}</p>;
+  const cancelled =
+    rows.some((r) => r.status === "cancelled") ||
+    !!data.sessions.find((s) => s.id === session)?.cancelled;
+  if (cancelled)
+    return (
+      <>
+        <h2>{t("Session roster")}</h2>
+        <p role="status">
+          {t(
+            "Cancelled class records are read-only and excluded from attendance totals.",
+          )}
+        </p>
+        <Table
+          head={["Student", "University ID", "Status"]}
+          rows={rows.map((r) => [
+            r.name,
+            r.campus_id || "—",
+            t("Cancelled class"),
+          ])}
+        />
+      </>
+    );
   if (manual) {
     if (draft && draft.session !== session)
       return <p>{t("Submit or clear the saved class register first.")}</p>;
@@ -895,6 +978,13 @@ export function Detail({
             extra={{ session }}
             submit={kind === "cancel" ? "Cancel this class" : "Submit request"}
           >
+            {kind === "absence" && (
+              <p>
+                {t(
+                  "Do not enter medical documents or sensitive personal details. Use your university’s approved confidential support route.",
+                )}
+              </p>
+            )}
             <Field label="Reason" name="reason" maxLength={500} />
           </Form>
         </>

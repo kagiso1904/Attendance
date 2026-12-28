@@ -50,6 +50,7 @@ export function t(s: string): string {
         "excused",
         "open",
         "closed",
+        "cancelled",
         "resolved",
       ].includes(s)
     )
@@ -94,6 +95,7 @@ export type Account = {
 };
 export type Row = Record<string, any>;
 export interface Dashboard {
+  parallelSessions?: boolean;
   modules: Row[];
   users: Row[];
   terms: Row[];
@@ -245,6 +247,8 @@ export async function api<T = Row>(action: string, body: Row = {}): Promise<T> {
       "Unable to connect. Check your internet connection and try again.",
     );
   });
+  if (response.status === 401 && !["login", "setup", "me"].includes(action))
+    window.dispatchEvent(new Event("edutend-session-expired"));
   const result = await response.json().catch(() => {
     throw Error("Service unavailable");
   });

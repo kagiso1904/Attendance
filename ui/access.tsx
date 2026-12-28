@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { api, Account, Field, date, t, reason, readStore } from "./core";
+import { api, Account, Field, date, t, reason, Language } from "./core";
+import { readOfflineTimetable, clearOfflineTimetable } from "./offline";
 export function Brand({ name, icon }: { name?: string; icon?: string }) {
   return (
     <a className="brand" href="/" title={t("Home")}>
@@ -44,11 +45,14 @@ export function Access({ me, refresh, logout }: AccessProps) {
       window.removeEventListener("hashchange", hash);
     };
   }, []);
-  const entries = readStore<(string | number)[][]>(
-    "edtSchedule",
-    [],
-    localStorage,
-  );
+  const [entries, setEntries] = useState(() => readOfflineTimetable());
+  useEffect(() => {
+    if (!saved) return;
+    const update = () => setEntries(readOfflineTimetable());
+    update();
+    const timer = window.setInterval(update, 60000);
+    return () => clearInterval(timer);
+  }, [saved]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -72,7 +76,10 @@ export function Access({ me, refresh, logout }: AccessProps) {
       </a>
       <header>
         <Brand />
-        {me && <button onClick={logout}>{t("Sign out")}</button>}
+        <div className="accessActions">
+          <Language />
+          {me && <button onClick={logout}>{t("Sign out")}</button>}
+        </div>
       </header>
       <main id="app" tabIndex={-1}>
         <section className="hero">
@@ -164,6 +171,21 @@ export function Access({ me, refresh, logout }: AccessProps) {
                 {t("View offline timetable")}
               </button>
               <div id="cached" hidden={!saved}>
+                <p>
+                  {t(
+                    "Saved timetable details expire after 24 hours. Clear them before sharing this device.",
+                  )}
+                </p>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    clearOfflineTimetable();
+                    setEntries([]);
+                  }}
+                >
+                  {t("Clear saved timetable")}
+                </button>
                 {Array.isArray(entries) && entries.length ? (
                   <div className="scroll" tabIndex={0}>
                     <table>
@@ -190,9 +212,17 @@ export function Access({ me, refresh, logout }: AccessProps) {
                     </table>
                   </div>
                 ) : (
-                  t("No timetable saved on this device.")
+                  <p role="status">{t("No timetable saved on this device.")}</p>
                 )}
               </div>
+              {location.pathname === "/setup.html" &&
+                service?.ok &&
+                !service.setupAvailable && (
+                  <p role="status">
+                    {t("Initial setup is unavailable")}.{" "}
+                    {t("Contact your university administrator for assistance.")}
+                  </p>
+                )}
               {location.pathname === "/setup.html" &&
                 service?.setupAvailable && (
                   <details>
@@ -202,11 +232,18 @@ export function Access({ me, refresh, logout }: AccessProps) {
                         "Use your one-time setup code to register the first institution and administrator. No public registration is available.",
                       )}
                     </p>
+                    <p>
+                      {t(
+                        "The setup code expires and repeated incorrect attempts are limited.",
+                      )}
+                    </p>
                     <form id="setup" onSubmit={submit}>
                       <Field
                         label="Setup code"
                         name="setup_code"
                         type="password"
+                        minLength={32}
+                        maxLength={128}
                         autoComplete="off"
                       />
                       <Field label="Institution name" name="institution" />
@@ -234,7 +271,7 @@ export function Access({ me, refresh, logout }: AccessProps) {
         </section>
       </main>
       <footer>
-        <span>EdUTEND 6.0</span>
+        <span>EdUTEND 6.1</span>
         <span role="status" id="health" className={service?.ok ? "online" : ""}>
           {t(
             !service

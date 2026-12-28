@@ -1,15 +1,16 @@
 {
   "name": "edutend",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "private": true,
   "engines": {
     "node": "22.x"
   },
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "node --test",
+    "test": "node --test --test-concurrency=1",
     "db:migrate": "node --env-file-if-exists=.env scripts/manage.js migrate",
-    "db:admin": "node --env-file-if-exists=.env scripts/manage.js admin"
+    "db:admin": "node --env-file-if-exists=.env scripts/manage.js admin",
+    "db:recover-admin": "node --env-file-if-exists=.env scripts/manage.js recover-admin"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "5.3.1",

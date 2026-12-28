@@ -1,3 +1,4 @@
+import { readOfflineTimetable, saveOfflineTimetable } from "./offline";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -105,6 +106,20 @@ function fieldMessage(event: Event) {
   }
   el.setCustomValidity(message);
 }
+function clearAccountDevice(ownerId?: string) {
+  try {
+    for (const prefix of [
+      "edtDraft:",
+      "edtClaim:",
+      "edtPending:",
+      "edtWatch:",
+      "edtAlert:",
+    ]) {
+      if (ownerId) sessionStorage.removeItem(prefix + ownerId);
+    }
+    localStorage.removeItem("edtSchedule");
+  } catch {}
+}
 function App() {
   useEffect(() => {
     const events = ["invalid", "input", "change"];
@@ -157,8 +172,20 @@ function Portal() {
     timer.current = window.setTimeout(() => tell(""), 6500);
   }
   async function refresh() {
-    set(await api<Account>("me"));
+    const account = await api<Account>("me");
+    readOfflineTimetable(account.id);
+    set(account);
   }
+  useEffect(() => {
+    if (!user) return;
+    const revoked = () => {
+      clearAccountDevice(user.id);
+      set(undefined);
+      notify(t("Session expired"));
+    };
+    window.addEventListener("edutend-session-expired", revoked);
+    return () => window.removeEventListener("edutend-session-expired", revoked);
+  }, [user?.id]);
   useEffect(() => {
     void refresh()
       .catch((e) => {
@@ -176,14 +203,7 @@ function Portal() {
     );
     const end = window.setTimeout(
       () => {
-        for (const prefix of [
-          "edtDraft:",
-          "edtClaim:",
-          "edtPending:",
-          "edtWatch:",
-        ])
-          sessionStorage.removeItem(prefix + user.id);
-        localStorage.removeItem("edtSchedule");
+        clearAccountDevice(user.id);
         set(undefined);
         notify(t("Session expired"));
       },
@@ -197,14 +217,7 @@ function Portal() {
   async function logout() {
     try {
       await api("logout");
-      for (const prefix of [
-        "edtWatch:",
-        "edtClaim:",
-        "edtDraft:",
-        "edtPending:",
-      ])
-        sessionStorage.removeItem(prefix + user?.id);
-      localStorage.removeItem("edtSchedule");
+      clearAccountDevice(user?.id);
       tell("");
       set(undefined);
       history.replaceState(null, "", "/portal.html");
@@ -224,7 +237,12 @@ function Portal() {
           me={user}
           logout={logout}
           notify={notify}
-          expire={() => set(undefined)}
+          expire={() => {
+            clearAccountDevice(user.id);
+            set(undefined);
+            notify(t("Session expired"));
+          }}
+          renew={refresh}
         />
       )}
       <div role="status" aria-live="polite" id="notice">
@@ -245,10 +263,12 @@ type Props = {
   logout: () => void;
   notify: (s: string) => void;
   expire: () => void;
+  renew: () => Promise<void>;
 };
-function Workspace({ me: initial, logout, notify, expire }: Props) {
+function Workspace({ me: initial, logout, notify, expire, renew }: Props) {
   const [me, account] = useState(initial),
     [data, snapshot] = useState<Dashboard>();
+  useEffect(() => account(initial), [initial]);
   const [tab, page] = useState("Overview"),
     [filters, saveFilter] = useState<Filters>({
       term: localStorage.getItem("edtTerm:" + me.id) || "",
@@ -462,7 +482,15 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
         notify(t("Submission received"));
         if (!unsaved.current) await load();
       })
-      .catch((e) => queue({ ...pending, state: "failed", error: reason(e) }))
+      .catch((e) => {
+        if (!alive.current) return;
+        if (e instanceof ApiError && e.status === 401) {
+          queue(undefined);
+          expire();
+          return;
+        }
+        queue({ ...pending, state: "failed", error: reason(e) });
+      })
       .finally(() => (sending.current = false));
   }, [online, pending]);
   async function execute(action: string, b: Row = {}) {
@@ -491,13 +519,11 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
         notify(t("Saved timetable and drafts cleared"));
         return;
       case "offline":
-        localStorage.setItem(
-          "edtSchedule",
-          JSON.stringify(
-            data.schedule
-              .filter((s) => Date.parse(s.starts_at) > Date.now())
-              .map((s) => [s.code, Date.parse(s.starts_at), s.room]),
-          ),
+        saveOfflineTimetable(
+          me.id,
+          data.schedule
+            .filter((s) => Date.parse(s.starts_at) > Date.now())
+            .map((s) => [s.code, Date.parse(s.starts_at), s.room]),
         );
         notify(
           t(
@@ -633,6 +659,7 @@ function Workspace({ me: initial, logout, notify, expire }: Props) {
       throw e;
     }
     if (!alive.current) return;
+    if (action === "password") await renew();
     clearDraft(action, b);
     reset();
     if (action === "checkin" && r.session_id) {
@@ -1048,7 +1075,7 @@ function Shell({
         )}
       </main>
       <footer>
-        <span>EdUTEND 6.0</span>
+        <span>EdUTEND 6.1</span>
         <span>{t("South African Standard Time")}</span>
       </footer>
     </>

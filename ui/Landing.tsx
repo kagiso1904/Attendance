@@ -1,103 +1,57 @@
 import { Language, t, lang } from "./core";
+import { PilotProposal } from "./PilotProposal";
 export function Landing() {
   if (location.pathname.startsWith("/universities"))
     return (
-      <main id="app" className="bound uniGuide">
-        <header>
-          <a className="brand" href="/">
-            <img width="39" height="46" src="/icon.svg" alt="" />
-            EdUTEND
-          </a>
-          <Language />
-        </header>
-        <section className="intro">
-          <div className="copy">
-            <p className="kicker">{t("For universities")}</p>
-            <h1>{t("Start with one faculty.")}</h1>
-            <p className="lead">
-              {t(
-                "Compare registers, review attendance disputes and agree on support procedures before a wider rollout.",
-              )}
-            </p>
-            <div className="links">
-              <a className="cta" href="/EdUTEND-6.0.html" download>
-                {t("Download the guide in English")} ↓
-              </a>
-            </div>
-          </div>
-          <div className="guideSteps">
-            <h2>{t("University guide")}</h2>
-            <h3>01 · {t("Attendance")}</h3>
-            <p>
-              {t(
-                "Only completed classes count. Late arrivals count as present. Approved absences are excluded.",
-              )}
-            </p>
-            <h3>02 · {t("Student services")}</h3>
-            <p>
-              {t(
-                "EdUTEND records enrolments, class attendance and support requests. Teaching staff can review their classes. Advisors can see cases assigned to them. Your university manages record retention.",
-              )}
-            </p>
-            <h3>03 · {t("Connections")}</h3>
-            <p>{t("University systems stay disconnected until approval.")}</p>
-            <a href="/EdUTEND-6.0.html">{t("Read the guide in English")} →</a>
-          </div>
-        </section>
-        <section className="pilotBrief">
-          <div>
-            <p className="kicker">EdUTEND 6.0</p>
-            <h2>{t("Prepare a pilot proposal")}</h2>
-            <p>
-              {t(
-                "Download a draft for your university. Nothing is submitted or stored online.",
-              )}
-            </p>
-          </div>
-          <form
-            autoComplete="off"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const details = Array.from(
-                new FormData(e.currentTarget).entries(),
-              ).map(([key, value]) => t(key) + " — " + String(value).trim());
-              const body = [
-                "EdUTEND 6.0 · " + t("For universities"),
-                "",
-                ...details,
-                "",
-                t(
+      <>
+        <a className="skip" href="#app">
+          {t("Skip to main content")}
+        </a>
+        <main id="app" className="bound uniGuide" tabIndex={-1}>
+          <header>
+            <a className="brand" href="/">
+              <img width="39" height="46" src="/icon.svg" alt="" />
+              EdUTEND
+            </a>
+            <Language />
+          </header>
+          <section className="intro">
+            <div className="copy">
+              <p className="kicker">{t("For universities")}</p>
+              <h1>{t("Start with one faculty.")}</h1>
+              <p className="lead">
+                {t(
                   "Compare registers, review attendance disputes and agree on support procedures before a wider rollout.",
-                ),
-                t("University systems stay disconnected until approval."),
-                "",
-                location.origin + "/EdUTEND-6.0.html",
-              ];
-              const a = document.createElement("a");
-              a.download = "EdUTEND-6.0-" + lang() + ".txt";
-              a.href = URL.createObjectURL(
-                new Blob([body.join("\r\n")], {
-                  type: "text/plain;charset=utf-8",
-                }),
-              );
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-            }}
-          >
-            {["Institution name", "Faculty", "Term", "Module code"].map(
-              (key) => (
-                <label key={key}>
-                  {t(key)}
-                  <input name={key} required maxLength={120} pattern=".*\S.*" />
-                </label>
-              ),
-            )}
-            <button className="cta" type="submit">
-              {t("Download proposal")} ↓
-            </button>
-          </form>
-        </section>
-      </main>
+                )}
+              </p>
+              <div className="links">
+                <a className="cta" href="/EdUTEND-6.0.html" download>
+                  {t("Download the guide in English")} ↓
+                </a>
+              </div>
+            </div>
+            <div className="guideSteps">
+              <h2>{t("University guide")}</h2>
+              <h3>01 · {t("Attendance")}</h3>
+              <p>
+                {t(
+                  "Only completed classes count. Late arrivals count as present. Approved absences are excluded.",
+                )}
+              </p>
+              <h3>02 · {t("Student services")}</h3>
+              <p>
+                {t(
+                  "EdUTEND records enrolments, class attendance and support requests. Teaching staff can review their classes. Advisors can see cases assigned to them. Your university manages record retention.",
+                )}
+              </p>
+              <h3>03 · {t("Connections")}</h3>
+              <p>{t("University systems stay disconnected until approval.")}</p>
+              <a href="/EdUTEND-6.0.html">{t("Read the guide in English")} →</a>
+            </div>
+          </section>
+          <PilotProposal />
+        </main>
+      </>
     );
   return (
     <>
@@ -145,6 +99,11 @@ export function Landing() {
                 {t("How it works")} <span aria-hidden="true">↓</span>
               </a>
             </div>
+            <p className="institutionOnly">
+              {t(
+                "Access requires an EdUTEND account issued by an authorised institution. No public registration is available.",
+              )}
+            </p>
           </div>
           <div className="print">
             <img
@@ -154,6 +113,23 @@ export function Landing() {
               alt={t("Students walking to campus under jacaranda trees")}
             />
           </div>
+        </section>
+        <section
+          className="evaluationCallout bound"
+          aria-labelledby="evaluationTitle"
+        >
+          <div>
+            <p className="kicker">{t("For universities")}</p>
+            <h2 id="evaluationTitle">{t("Evaluate before rollout")}</h2>
+            <p>
+              {t(
+                "Prepare a local pilot decision brief without student data. Review the manual alternative, evaluation criteria and approval conditions.",
+              )}
+            </p>
+          </div>
+          <a className="cta" href="/universities.html#pilotHeading">
+            {t("Prepare a pilot proposal")} <span aria-hidden="true">→</span>
+          </a>
         </section>
         <section id="campus" className="audience">
           <div className="bound">

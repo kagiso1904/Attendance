@@ -362,31 +362,7 @@ export function Admin() {
         />
       </>
     );
-    items["Register a user"] = (
-      <Form action="user.create" submit="Create account">
-        <Field label="Full name" name="name" />
-        <Field
-          label="University ID"
-          name="identifier"
-          maxLength={48}
-          required={false}
-        />
-        <Field label="Email" type="email" name="email" />
-        <Select
-          name="role"
-          label="Role"
-          list={["student", "lecturer", "admin"]}
-        />
-        <Field
-          label="Initial password (12+ characters)"
-          name="password"
-          type="password"
-          minLength={12}
-          maxLength={128}
-          autoComplete="new-password"
-        />
-      </Form>
-    );
+    items["Register a user"] = <RegisterAccountForm />;
     items["Create academic module"] = (
       <Form action="module.create" submit="Create module">
         <Field label="Module code" name="code" />
@@ -551,6 +527,7 @@ function Guide() {
 const actions: Record<string, string> = {
   login: "Sign-in",
   "password.changed": "Password change",
+  "admin.recovered": "Administrator recovery",
   "institution.setup": "First administrator setup",
   policy: "Save policy",
   schedule: "Schedule class",
@@ -604,6 +581,9 @@ const fields: Record<string, string> = {
   staff: "Staff",
   target: "Target",
   reason: "Reason",
+  parallelReason: "Reason for parallel class",
+  role: "Role",
+  operatorRecovery: "Operator recovery",
   status: "Status",
   kind: "Activity",
   duty: "Responsibility",
@@ -627,6 +607,26 @@ function AuditDetails({ details }: { details: Row }) {
       <summary>{t("Audit details")}</summary>
       {entries.map(([key, value]) => {
         const label = Object.hasOwn(fields, key) ? t(fields[key]) : key;
+        if (
+          key === "previous" &&
+          Array.isArray(value) &&
+          value.length &&
+          value.every((v) => v && typeof v === "object" && "id" in v)
+        ) {
+          return (
+            <div key={key}>
+              <strong>{label}</strong>
+              <ul>
+                {value.map((v, i) => (
+                  <li key={i}>
+                    {String(v.id)} · {t(String(v.status || ""))}
+                    {v.stamp ? " · " + date(v.stamp) : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        }
         const raw = Array.isArray(value)
           ? value.join(", ")
           : typeof value === "object"
@@ -641,13 +641,16 @@ function AuditDetails({ details }: { details: Row }) {
           "stage",
           "kind",
           "report",
+          "role",
         ].includes(key)
           ? t(raw)
-          : key === "format"
-            ? raw === "roster"
-              ? t("Class register")
-              : raw.toUpperCase()
-            : raw;
+          : typeof value === "boolean"
+            ? t(value ? "Yes" : "No")
+            : key === "format"
+              ? raw === "roster"
+                ? t("Class register")
+                : raw.toUpperCase()
+              : raw;
         return (
           <div key={key}>
             <strong>{label}</strong> · {display}
@@ -658,6 +661,74 @@ function AuditDetails({ details }: { details: Row }) {
   );
 }
 
+function RegisterAccountForm() {
+  const [role, setRole] = useState("student");
+  return (
+    <Form action="user.create" submit="Create account">
+      <Field label="Full name" name="name" />
+      <Field
+        label="University ID"
+        name="identifier"
+        maxLength={48}
+        required={false}
+      />
+      <Field label="Email" type="email" name="email" />
+      <label>
+        {t("Role")}
+        <select
+          name="role"
+          value={role}
+          onChange={(e) => setRole(e.target.value)}
+          required
+        >
+          {["student", "lecturer", "admin"].map((r) => (
+            <option value={r} key={r}>
+              {t(r)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Field
+        label="Initial password (12+ characters)"
+        name="password"
+        type="password"
+        minLength={12}
+        maxLength={128}
+        autoComplete="new-password"
+      />
+      {role === "admin" && (
+        <fieldset className="securityReview">
+          <legend>{t("Administrator access review")}</legend>
+          <p>
+            {t(
+              "Administrators can manage the institution and its accounts. Only grant access to an authorised administrator.",
+            )}
+          </p>
+          <Field
+            label="Current administrator password"
+            name="current_admin_password"
+            type="password"
+            autoComplete="current-password"
+          />
+          <Field
+            label="Reason for administrator access"
+            name="reason"
+            maxLength={300}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              name="admin_confirmation"
+              value="yes"
+              required
+            />
+            {t("I confirm this administrator is authorised.")}
+          </label>
+        </fieldset>
+      )}
+    </Form>
+  );
+}
 function AccountForm({ rows }: { rows: Row[] }) {
   const [operation, set] = useState("University ID");
   return (
@@ -674,13 +745,17 @@ function AccountForm({ rows }: { rows: Row[] }) {
           value={operation}
           onChange={(e) => set(e.target.value)}
         >
-          {["University ID", "Suspend", "Reactivate", "Reset password"].map(
-            (x) => (
-              <option value={x} key={x}>
-                {t(x)}
-              </option>
-            ),
-          )}
+          {[
+            "University ID",
+            "Suspend",
+            "Reactivate",
+            "Reset password",
+            "Revoke sessions",
+          ].map((x) => (
+            <option value={x} key={x}>
+              {t(x)}
+            </option>
+          ))}
         </select>
       </label>
       {operation === "University ID" && (
@@ -695,6 +770,18 @@ function AccountForm({ rows }: { rows: Row[] }) {
           maxLength={128}
           autoComplete="new-password"
         />
+      )}
+      {operation !== "University ID" && (
+        <fieldset className="securityReview">
+          <legend>{t("Administrator access review")}</legend>
+          <Field
+            label="Current administrator password"
+            name="current_admin_password"
+            type="password"
+            autoComplete="current-password"
+          />
+          <Field label="Reason" name="reason" maxLength={300} />
+        </fieldset>
       )}
       <p>{t("This ends all sessions for the selected account.")}</p>
     </Form>

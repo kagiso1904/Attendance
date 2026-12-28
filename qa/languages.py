@@ -33,7 +33,8 @@ with sync_playwright() as p:
                 assert page.evaluate("document.body.scrollWidth<=innerWidth")
                 page.locator(".intro .cta").click()
                 page.wait_for_selector('#login')
-                assert page.locator("#locale").count()==0
+                assert page.locator("#locale").count()==1
+                assert page.locator("#locale").input_value()==lang
             assert page.locator("html").get_attribute("lang")==lang+"-ZA"
             if not role:
                 login,show,hide=labels[lang]
@@ -47,7 +48,7 @@ with sync_playwright() as p:
                     assert page.locator('#password').get_attribute('type')==kind
                     toggle.click()
                 page.locator('#saved').click()
-                assert (page.locator('#cached').inner_text()=='No timetable saved on this device.')==(lang=='en')
+                assert page.locator("#cached").get_by_text(tr("No timetable saved on this device."),exact=True).is_visible()
                 if lang=='en':
                     assert page.locator('h1').inner_text()=='Academic attendance portal'
                     assert 'Come in' not in page.locator('body').inner_text()

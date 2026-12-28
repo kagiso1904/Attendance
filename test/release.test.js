@@ -47,3 +47,57 @@ test("owner connection must use the configured EdUTEND Neon endpoint and databas
     migrationURL(app, "postgres://ep-other.region.neon.tech/default"),
   );
 });
+test("production readiness is read-only and checks the existing revision and capabilities", async (t) => {
+  const c = new PGlite();
+  t.after(() => c.close());
+  await c.exec(require("fs").readFileSync("db/schema.sql", "utf8"));
+  const check = require("../scripts/check-db-readiness").check;
+  const before = (await c.query("SELECT count(*)::int n FROM institutions"))
+    .rows[0].n;
+  const result = await c.transaction(async (tx) => {
+    await tx.query("SET TRANSACTION READ ONLY");
+    return check(tx);
+  });
+  assert.equal(result.revision, 6);
+  assert(result.tables >= 19);
+  assert.equal(
+    (await c.query("SELECT count(*)::int n FROM institutions")).rows[0].n,
+    before,
+  );
+  await c.query("DELETE FROM revisions WHERE version=6");
+  await assert.rejects(check(c), /schema revision 6/);
+});
+
+test("Vercel review preview never inherits the production database connection", () => {
+  const { databaseConnection } = require("../lib/db");
+  const live = "postgresql://example.invalid/live",
+    preview = "postgresql://example.invalid/isolated";
+  const env = {
+    VERCEL: "1",
+    VERCEL_ENV: "preview",
+    EDUTEND_DATABASE_URL: live,
+    DATABASE_URL: live,
+  };
+  assert.equal(databaseConnection(env), null);
+  assert.equal(
+    databaseConnection({ ...env, EDUTEND_PREVIEW_DB_APPROVAL: "approved" }),
+    null,
+  );
+  assert.equal(
+    databaseConnection({
+      ...env,
+      EDUTEND_PREVIEW_DB_APPROVAL: "approved",
+      EDUTEND_PREVIEW_DATABASE_URL: live,
+    }),
+    null,
+  );
+  assert.equal(
+    databaseConnection({
+      ...env,
+      EDUTEND_PREVIEW_DB_APPROVAL: "approved",
+      EDUTEND_PREVIEW_DATABASE_URL: preview,
+    }),
+    preview,
+  );
+  assert.equal(databaseConnection({ ...env, VERCEL_ENV: "production" }), live);
+});

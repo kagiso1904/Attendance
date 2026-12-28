@@ -128,7 +128,9 @@ function workbook(rows: Cell[][]) {
     "xl/worksheets/sheet1.xml":
       '<worksheet xmlns="' +
       main +
-      '"><cols><col min="1" max="9" width="26" customWidth="1"/></cols><sheetData>' +
+      '"><cols><col min="1" max="' +
+      rows.reduce((max, row) => Math.max(max, row.length), 1) +
+      '" width="26" customWidth="1"/></cols><sheetData>' +
       rows
         .map(
           (row) =>
@@ -179,8 +181,16 @@ export async function exportReport(
     table.className = "printReport";
     const caption = table.createCaption();
     caption.textContent = rows[0].filter((x) => x !== "").join(" · ");
-    for (const row of rows.slice(1)) {
-      const tr = table.insertRow();
+    const headers = table.createTHead().insertRow();
+    for (const value of rows[1] || []) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = String(value);
+      headers.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of rows.slice(2)) {
+      const tr = body.insertRow();
       for (const value of row) tr.insertCell().textContent = String(value);
     }
     document.body.append(table);

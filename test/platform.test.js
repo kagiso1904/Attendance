@@ -19,12 +19,14 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
   db.db = () => c;
   db.tx = (fn) => c.transaction(fn);
   const api = require("../api");
+  const fixturePassword = "Synthetic review password only 2026";
+  const fixtureHash = await s.hashPassword(fixturePassword);
   async function client(role) {
     const key = s.random();
     const { id } = (
       await c.query(
-        "INSERT INTO users(institution_id,email,name,role,password_hash,must_change) SELECT id,$1,$1,$2,'x',false FROM institutions WHERE name='Test' RETURNING id",
-        [key, role],
+        "INSERT INTO users(institution_id,email,name,role,password_hash,must_change) SELECT id,$1,$1,$2,$3,false FROM institutions WHERE name='Test' RETURNING id",
+        [key, role, fixtureHash],
       )
     ).rows[0];
     await c.query(
@@ -281,7 +283,17 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
   await admin("sync", { module, emails: email, stamp: "stale" }, 409);
   await admin("sync", { module, emails: email, stamp: review.stamp });
   await lec("account.manage", { operation: "Suspend", user: other.id }, 403);
-  await admin("account.manage", { operation: "Suspend", user: admin.id }, 404);
+  await admin("account.manage", { operation: "Suspend", user: admin.id }, 403);
+  await admin(
+    "account.manage",
+    {
+      operation: "Suspend",
+      user: admin.id,
+      current_admin_password: fixturePassword,
+      reason: "Isolated boundary test",
+    },
+    404,
+  );
   await admin("account.manage", {
     operation: "University ID",
     user: other.id,
@@ -292,12 +304,22 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
     other.id,
   );
   await other("me", {}, 401);
-  await admin("account.manage", { operation: "Suspend", user: other.id });
+  await admin("account.manage", {
+    operation: "Suspend",
+    user: other.id,
+    current_admin_password: fixturePassword,
+    reason: "Isolated suspend test",
+  });
   assert.equal(
     (await admin("dashboard", { search: "S001" })).users[0].active,
     false,
   );
-  await admin("account.manage", { operation: "Reactivate", user: other.id });
+  await admin("account.manage", {
+    operation: "Reactivate",
+    user: other.id,
+    current_admin_password: fixturePassword,
+    reason: "Isolated reactivate test",
+  });
   const recipient = await client("student");
   const address = (
     await c.query("SELECT email FROM users WHERE id=$1", [recipient.id])
@@ -374,8 +396,41 @@ test("isolated Postgres • enrolment history, QR, reports, approvals and access
   assert.equal((await lec("dashboard")).outcomes[0].resolved, 1);
   assert.equal((await admin("dashboard")).policies[0].target, "90");
   assert.equal((await lec("dashboard")).overlaps, undefined);
-  const f = await open(),
-    g = await open();
+  const f = await open();
+  await lec(
+    "session.create",
+    { module, label: "Lab", minutes: 30, late: 5 },
+    409,
+  );
+  const approvedOrg = (
+    await c.query("SELECT institution_id FROM users WHERE id=$1", [
+      recipient.id,
+    ])
+  ).rows[0].institution_id;
+  process.env.EDUTEND_PARALLEL_SESSION_APPROVAL = "approved";
+  process.env.EDUTEND_PARALLEL_SESSION_ORG = approvedOrg;
+  let g;
+  try {
+    assert.equal((await lec("dashboard")).parallelSessions, true);
+    await lec(
+      "session.create",
+      { module, label: "Lab", minutes: 30, late: 5 },
+      409,
+    );
+    g = (
+      await lec("session.create", {
+        module,
+        label: "Parallel lab",
+        minutes: 30,
+        late: 5,
+        confirm_parallel: "yes",
+        parallel_reason: "Isolated approved test",
+      })
+    ).id;
+  } finally {
+    delete process.env.EDUTEND_PARALLEL_SESSION_APPROVAL;
+    delete process.env.EDUTEND_PARALLEL_SESSION_ORG;
+  }
   for (const session of [f, g]) {
     await lec("register", { session, ids: [recipient.id], reason: "Manual" });
     await lec("session.close", { session });

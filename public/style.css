@@ -1195,3 +1195,10 @@ button:disabled {
     width: 25px;
   }
 }
+
+/* Privileged-account confirmations remain visible and usable at phone width. */
+.securityReview{min-width:0;margin:.35rem 0;padding:1rem;border:1px solid var(--line,#cbd5cc);border-radius:12px;display:grid;gap:.8rem}
+.securityReview legend{padding:0 .4rem;font-weight:700}
+.securityReview p{margin:0;line-height:1.5}
+.securityReview label{min-width:0}
+.securityReview .check{align-items:flex-start}

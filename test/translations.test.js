@@ -108,3 +108,34 @@ test("Translation placeholders and role navigation stay complete", () => {
     assert.equal(entries[name]?.length, 5, name);
   }
 });
+test("decision brief and governance workflow strings are present in all five language catalogs", () => {
+  const entries = Object.fromEntries(rows.map((row) => [row[0], row]));
+  for (const label of [
+    "University pilot decision brief",
+    "Draft for internal review; nothing sent.",
+    "Manual attendance alternative",
+    "Approved paper register",
+    "Accessible staff-assisted register",
+    "Existing institution-managed register",
+    "Responsible roles",
+    "Faculty sponsor",
+    "Module coordinator",
+    "Student representative",
+    "Teaching support lead",
+    "IT services lead",
+    "Information officer",
+    "Suggested evaluation stages",
+    "Suggested acceptance criteria",
+    "Decision record",
+    "Stop and approval conditions",
+    "Preview decision brief",
+    "Print or save PDF",
+    "Revoke sessions",
+    "Current administrator password",
+    "Administrator access review",
+    "Parallel class authorisation",
+    "Saved timetable details expire after 24 hours. Clear them before sharing this device.",
+  ]) {
+    assert.equal(entries[label]?.length, 5, label);
+  }
+});

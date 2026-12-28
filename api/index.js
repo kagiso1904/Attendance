@@ -1,6 +1,8 @@
 const { db, tx } = require("../lib/db");
 const s = require("../lib/security");
 const QR = require("qrcode");
+const provisioning = require("../lib/provisioning");
+const RELEASE = "6.1.0";
 async function lockMark(c, session, student, finished = false) {
   await one(c, "SELECT 1 FROM class_sessions WHERE id=$1 FOR UPDATE", [
     session,
@@ -10,6 +12,7 @@ async function lockMark(c, session, student, finished = false) {
     "SELECT status,finished FROM class_results WHERE session_id=$1 AND student_id=$2",
     [session, student],
   );
+  if (row.status === "cancelled") fail(409, "Cancelled class");
   if (finished && !row.finished) fail(409, "Wait until class closes");
   return row.status;
 }
@@ -26,7 +29,12 @@ const id = (v) => {
   return v;
 };
 const integer = (v, min, max) => {
-  if (!Number.isInteger(+v) || +v < min || +v > max)
+  if (
+    (typeof v !== "number" && (typeof v !== "string" || !/^\d+$/.test(v))) ||
+    !Number.isInteger(+v) ||
+    +v < min ||
+    +v > max
+  )
     fail(400, "Invalid duration");
   return +v;
 };
@@ -62,54 +70,83 @@ const teachingAccess = (c, u, m) =>
     "SELECT id FROM modules WHERE id=$1 AND institution_id=$2 AND ($3='admin' OR lecturer_id=$4 OR EXISTS(SELECT 1 FROM duties d WHERE d.module_id=$1 AND d.staff_id=$4 AND d.duty='Tutor'))",
     [id(m), u.institution_id, u.role, u.id],
   );
-const cookie = (res, t, max) =>
+const cookie = (res, t, max) => {
+  const current = res.getHeader?.("Set-Cookie");
+  const next =
+    "edutend_session=" +
+    t +
+    "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" +
+    max;
   res.setHeader(
     "Set-Cookie",
-    "edutend_session=" +
-      t +
-      "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" +
-      max,
+    current ? [...(Array.isArray(current) ? current : [current]), next] : next,
   );
+};
 const sessionKey = (req) => {
   const m = (req.headers.cookie || "").match(
     /(?:^|;\s*)edutend_session=([0-9a-f]{64})(?:;|$)/,
   );
   return m ? s.digest(m[1]) : null;
 };
+async function lockedUser(c, u, key) {
+  const fresh = (
+    await c.query("SELECT * FROM users WHERE id=$1 FOR NO KEY UPDATE", [u.id])
+  ).rows[0];
+  if (
+    !fresh ||
+    !fresh.active ||
+    fresh.institution_id !== u.institution_id ||
+    fresh.role !== u.role ||
+    fresh.password_hash !== u.password_hash ||
+    fresh.must_change !== u.must_change
+  )
+    fail(401, "Session expired");
+  if (
+    key &&
+    !(
+      await c.query(
+        "SELECT 1 FROM auth_sessions WHERE user_id=$1 AND token_hash=$2 AND expires_at>now()",
+        [u.id, key],
+      )
+    ).rowCount
+  )
+    fail(401, "Session expired");
+  return fresh;
+}
+async function insertSession(c, u, token) {
+  const result = await c.query(
+    "INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours') RETURNING expires_at",
+    [s.digest(token), u.id],
+  );
+  return result.rows[0].expires_at;
+}
+async function verifyCurrent(req, u, password, status, message) {
+  const key = provisioning.limitKey("stepup.account", u.id);
+  if (!(await provisioning.reserve(db(), key, 5)))
+    fail(429, "Too many attempts; retry in 15 minutes");
+  if (!(await s.checkPassword(password, u.password_hash)))
+    fail(status, message);
+  await db().query("DELETE FROM login_limits WHERE key=$1", [key]);
+}
 async function login(req, res, b) {
   const email = text(b.email, 254).toLowerCase();
-  const key = s.digest(
-    email +
-      "|" +
-      String(
-        req.headers["x-vercel-forwarded-for"] ||
-          req.socket?.remoteAddress ||
-          "unknown",
-      ).slice(0, 128),
-  );
   const c = db();
-  const limit = await one(
-    c,
-    "INSERT INTO login_limits(key,attempts,until_at) VALUES($1,1,now()+interval '15 minutes') ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN login_limits.until_at<now() THEN 1 ELSE login_limits.attempts+1 END,until_at=CASE WHEN login_limits.until_at<now() THEN now()+interval '15 minutes' ELSE login_limits.until_at END RETURNING attempts",
-    [key],
-  );
-  if (limit.attempts > 8) fail(429, "Too many attempts; retry in 15 minutes");
+  const keys = await provisioning.loginAttempt(c, req, email);
+  if (!keys) fail(429, "Too many attempts; retry in 15 minutes");
   const u = (
     await c.query("SELECT * FROM users WHERE email=$1 AND active", [email])
   ).rows[0];
   if (!(await s.checkPassword(b.password, u?.password_hash)) || !u)
     fail(401, "Incorrect email or password");
-  return issueSession(res, u, key);
+  return issueSession(res, u, keys);
 }
-async function issueSession(res, u, key) {
+async function issueSession(res, u, keys) {
   const token = s.random();
   await tx(async (c) => {
-    if (key) await c.query("DELETE FROM login_limits WHERE key=$1", [key]);
+    await lockedUser(c, u);
+    await provisioning.clearLoginAttempts(c, keys);
     await c.query("DELETE FROM auth_sessions WHERE expires_at<now()");
-    await c.query(
-      "INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",
-      [s.digest(token), u.id],
-    );
+    await insertSession(c, u, token);
     await audit(c, u, "login", {});
   });
   cookie(res, token, 28800);
@@ -138,12 +175,15 @@ async function handler(req, res) {
               .rowCount
           )
             throw Error("Service unavailable");
-          const exists = (await db().query("SELECT 1 FROM users LIMIT 1"))
-            .rowCount;
+          const exists = (
+            await db().query(
+              "SELECT EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM institutions) AS present",
+            )
+          ).rows[0].present;
           return res.status(200).json({
             service: "EdUTEND",
             version: "6.0",
-            release: "6.0.1",
+            release: RELEASE,
             overlapReview:
               process.env.EDUTEND_OVERLAP_REVIEW === "approved" &&
               Boolean(process.env.EDUTEND_OVERLAP_REVIEW_ORG),
@@ -152,7 +192,7 @@ async function handler(req, res) {
               Boolean(process.env.EDUTEND_CONNECT_ORG),
             sso: require("../lib/sso").enabled,
             database: "ready",
-            setupAvailable: !exists && Boolean(process.env.EDUTEND_SETUP_HASH),
+            setupAvailable: !exists && !!provisioning.setupConfig(),
           });
         } catch (err) {
           console.warn("EdUTEND health", {
@@ -171,47 +211,74 @@ async function handler(req, res) {
     const host = req.headers.host;
     if (!origin || origin !== "https://" + host)
       fail(403, "Invalid request origin");
-    if (!(req.headers["content-type"] || "").startsWith("application/json"))
+    if (
+      (req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !==
+      "application/json"
+    )
       fail(415, "JSON required");
-    const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
-    if (!b || typeof b !== "object" || JSON.stringify(b).length > 30000)
+    let b;
+    try {
+      b = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+    } catch {
+      fail(400, "Invalid request");
+    }
+    if (
+      !b ||
+      typeof b !== "object" ||
+      Array.isArray(b) ||
+      JSON.stringify(b).length > 30000
+    )
       fail(400, "Invalid request");
     if (b.action === "setup") {
-      const h = process.env.EDUTEND_SETUP_HASH;
-      if (
-        !h ||
-        typeof b.setup_code !== "string" ||
-        b.setup_code.length > 128 ||
-        !s.equal(s.digest(b.setup_code), h)
-      )
+      const config = provisioning.setupConfig();
+      if (!config) fail(403, "Initial setup is unavailable");
+      const c = db();
+      if (!(await provisioning.setupAttempt(c, req)))
+        fail(429, "Too many attempts; retry in 15 minutes");
+      if (!provisioning.verifySetupCode(b.setup_code, config))
         fail(403, "Invalid setup code");
-      const email = text(b.email, 254).toLowerCase();
+      const email = text(b.email, 254).toLowerCase(),
+        institution = text(b.institution),
+        name = text(b.name, 120);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "Invalid email");
+      if (institution.length < 2) fail(400, "Invalid field");
       if (!s.passwordValid(b.password))
         fail(400, "Password must contain 12–128 characters");
-      const password = await s.hashPassword(b.password);
+      const password = await s.hashPassword(b.password),
+        token = s.random();
       await tx(async (c) => {
         await c.query("SELECT pg_advisory_xact_lock(61402965)");
         if (
-          (await c.query("SELECT 1 FROM users LIMIT 1")).rowCount ||
-          (await c.query("SELECT 1 FROM institutions LIMIT 1")).rowCount
+          !provisioning.verifySetupCode(
+            b.setup_code,
+            provisioning.setupConfig(),
+          )
+        )
+          fail(403, "Initial setup is unavailable");
+        if (
+          (
+            await c.query(
+              "SELECT EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM institutions) AS present",
+            )
+          ).rows[0].present
         )
           fail(409, "Initial setup is already complete");
         const i = await one(
           c,
           "INSERT INTO institutions(name) VALUES($1) RETURNING id",
-          [text(b.institution)],
+          [institution],
         );
         const u = await one(
           c,
           "INSERT INTO users(institution_id,email,name,role,password_hash,must_change) VALUES($1,$2,$3,'admin',$4,false) RETURNING id,institution_id",
-          [i.id, email, text(b.name, 120), password],
+          [i.id, email, name, password],
         );
         await audit(c, u, "institution.setup", {});
+        await insertSession(c, u, token);
+        await audit(c, u, "login", {});
       });
-      return res
-        .status(200)
-        .json(await login(req, res, { email, password: b.password }));
+      cookie(res, token, 28800);
+      return res.status(200).json({ ok: true });
     }
     if (b.action === "login")
       return res.status(200).json(await login(req, res, b));
@@ -225,10 +292,20 @@ async function handler(req, res) {
       )
     ).rows[0];
     if (!u) fail(401, "Session expired");
+    // Re-check session and current account inside every write transaction.
+    // Account suspension/password reset/session revocation must not race a
+    // stale request already waiting to mutate records.
+    const authTx = (fn) =>
+      tx(async (c) => {
+        await lockedUser(c, u, key);
+        return fn(c);
+      });
     const action = b.action;
     let out;
     if (action === "logout") {
-      await c.query("DELETE FROM auth_sessions WHERE token_hash=$1", [key]);
+      await authTx((c) =>
+        c.query("DELETE FROM auth_sessions WHERE token_hash=$1", [key]),
+      );
       cookie(res, "", 0);
       return res.status(200).json({ ok: true });
     }
@@ -242,23 +319,24 @@ async function handler(req, res) {
         must_change: u.must_change,
       });
     if (action === "password") {
-      if (!(await s.checkPassword(b.current, u.password_hash)))
-        fail(400, "Current password incorrect");
+      await verifyCurrent(req, u, b.current, 400, "Current password incorrect");
       if (!s.passwordValid(b.password))
         fail(400, "New password must contain 12–128 characters");
-      const hash = await s.hashPassword(b.password);
-      await tx(async (c) => {
+      if (b.current === b.password) fail(400, "Choose a different password");
+      const hash = await s.hashPassword(b.password),
+        token = s.random();
+      const expiry = await authTx(async (c) => {
         await c.query(
           "UPDATE users SET password_hash=$1,must_change=false WHERE id=$2",
           [hash, u.id],
         );
-        await c.query(
-          "DELETE FROM auth_sessions WHERE user_id=$1 AND token_hash<>$2",
-          [u.id, key],
-        );
+        await c.query("DELETE FROM auth_sessions WHERE user_id=$1", [u.id]);
+        const expiry = await insertSession(c, u, token);
         await audit(c, u, "password.changed", {});
+        return expiry;
       });
-      return res.status(200).json({ ok: true });
+      cookie(res, token, 28800);
+      return res.status(200).json({ ok: true, session_expiry: expiry });
     }
     if (b.queuedBy !== undefined && b.queuedBy !== u.id)
       fail(403, "Account changed. Submission cancelled.");
@@ -266,10 +344,12 @@ async function handler(req, res) {
     if (action === "integration.review") {
       roles(u, "admin");
       const result = await require("../lib/connections").read(u, b.provider);
-      await audit(c, u, action, {
-        provider: b.provider,
-        count: result.rows.length,
-      });
+      await authTx((c) =>
+        audit(c, u, action, {
+          provider: b.provider,
+          count: result.rows.length,
+        }),
+      );
       return res.status(200).json(result);
     }
     if (typeof action === "string" && action.startsWith("integration."))
@@ -288,46 +368,65 @@ async function handler(req, res) {
       case "receipt": {
         roles(u, "student");
         const session = id(b.session);
-        const item = await one(
-          c,
-          `SELECT s.id,m.code,m.term,s.label,s.kind,s.starts_at,r.status,a.recorded_at
+        out = await tx(
+          async (snapshot) => {
+            const item = await one(
+              snapshot,
+              `SELECT s.id,m.code,m.term,s.label,s.kind,s.starts_at,r.status,a.recorded_at
           FROM class_results r JOIN class_sessions s ON s.id=r.session_id JOIN modules m ON m.id=s.module_id
           LEFT JOIN attendance a ON a.session_id=s.id AND a.student_id=r.student_id
           WHERE r.student_id=$1 AND s.id=$2 AND m.institution_id=$3`,
-          [u.id, session, u.institution_id],
-        );
-        // Only return this student's events. Staff reasons and other marks are private.
-        const history = await rows(
-          c,
-          `SELECT action,created_at,CASE WHEN action='register' THEN 'present' ELSE details->>'status' END status
+              [u.id, session, u.institution_id],
+            );
+            // Only return this student's events. Staff reasons and other marks are private.
+            const history = await rows(
+              snapshot,
+              `SELECT action,created_at,CASE WHEN action='register' THEN 'present' ELSE details->>'status' END status
           FROM audit_logs WHERE institution_id=$1 AND details->>'session'=$2 AND (
             (action='checkin' AND actor_id=$3::uuid) OR
             (action IN ('correct','absence.review') AND details->>'student'=$3::text) OR
             (action='register' AND details->'students' ? $3::text) OR
             (action='correct.batch' AND details->'previous' @> jsonb_build_array(jsonb_build_object('id',$3::text))))
           ORDER BY id`,
-          [u.institution_id, session, u.id],
+              [u.institution_id, session, u.id],
+            );
+            return { item, history };
+          },
+          { readOnly: true, snapshot: true },
         );
-        out = { item, history };
         break;
       }
-      case "report.version":
-        out = await one(
+      case "report.version": {
+        const version = await one(
           c,
-          `SELECT coalesce(max(id),0)::text revision,now()::text as_of FROM audit_logs
+          `SELECT count(*)::text || ':' || coalesce(max(id),0)::text revision,now()::text as_of FROM audit_logs
           WHERE institution_id=$1 AND action NOT IN ('export','read','login','password.changed')`,
           [u.institution_id],
         );
+        // A revision detects out-of-order committed log IDs without exposing
+        // an institution-wide count/sequence number to the student interface.
+        out = {
+          revision: s.digest(
+            u.institution_id + "|" + u.id + "|" + version.revision,
+          ),
+          as_of: version.as_of,
+        };
         break;
+      }
       case "report.page":
       case "dashboard":
-        out = await require("../lib/dashboard").dashboard(c, u, b);
+        // Dashboard totals, lists and policy summaries reflect one
+        // consistent read-only database snapshot in the runtime.
+        out = await tx(
+          (snapshot) => require("../lib/dashboard").dashboard(snapshot, u, b),
+          { readOnly: true, snapshot: true },
+        );
         if (action === "dashboard" && u.role === "admin")
           out.connections = require("../lib/connections").available(u);
         break;
       case "policy":
         roles(u, "admin");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           const target = integer(b.target, 1, 100);
           await c.query(
             "UPDATE institutions SET target=$1,name=$2 WHERE id=$3",
@@ -342,13 +441,25 @@ async function handler(req, res) {
       case "withdraw":
       case "enrol":
         roles(u, "admin", "lecturer");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           await moduleAccess(c, u, b.module);
           if (action === "schedule") {
             const start = new Date(b.start + "+02:00");
             if (!Number.isFinite(+start)) fail(400, "Check scheduled date");
             if (b.kind && !require("../lib/campus").types.includes(b.kind))
               fail(400, "Unknown activity");
+            await one(c, "SELECT id FROM modules WHERE id=$1 FOR UPDATE", [
+              b.module,
+            ]);
+            if (
+              (
+                await c.query(
+                  "SELECT 1 FROM timetable WHERE module_id=$1 AND starts_at=$2 AND coalesce(kind,'Lecture')=$3 LIMIT 1",
+                  [b.module, start, b.kind || "Lecture"],
+                )
+              ).rowCount
+            )
+              fail(409, "This activity is already scheduled at that time");
             await c.query(
               "INSERT INTO timetable(module_id,label,room,starts_at,kind) VALUES($1,$2,$3,$4,$5)",
               [
@@ -418,7 +529,7 @@ async function handler(req, res) {
           b.records.length > 25
         )
           fail(400, "Import 1–25 students");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           await moduleAccess(c, u, b.module);
           for (const row of b.records) {
             const email = text(row.email, 254).toLowerCase();
@@ -452,7 +563,22 @@ async function handler(req, res) {
 
       case "account.manage": {
         roles(u, "admin");
-        out = await tx(async (c) => {
+        const sensitive = [
+          "Suspend",
+          "Reactivate",
+          "Reset password",
+          "Revoke sessions",
+        ].includes(b.operation);
+        if (sensitive)
+          await verifyCurrent(
+            req,
+            u,
+            b.current_admin_password,
+            403,
+            "Administrator confirmation required",
+          );
+        const review = sensitive ? text(b.reason, 300) : null;
+        out = await authTx(async (c) => {
           const target = await one(
             c,
             "SELECT id FROM users WHERE institution_id=$1 AND id=$2 AND role IN ('student','lecturer') FOR UPDATE",
@@ -463,6 +589,8 @@ async function handler(req, res) {
               target.id,
               b.operation === "Reactivate",
             ]);
+          } else if (b.operation === "Revoke sessions") {
+            // Explicitly revoke sessions without changing the account.
           } else if (b.operation === "University ID") {
             await c.query("UPDATE users SET campus_id=$2 WHERE id=$1", [
               target.id,
@@ -482,6 +610,7 @@ async function handler(req, res) {
           await audit(c, u, action, {
             user: target.id,
             operation: b.operation,
+            ...(review ? { reason: review } : {}),
           });
           return { ok: true };
         });
@@ -494,10 +623,23 @@ async function handler(req, res) {
           fail(400, "Invalid email");
         if (!["admin", "lecturer", "student"].includes(b.role))
           fail(400, "Invalid role");
+        let review = null;
+        if (b.role === "admin") {
+          if (b.admin_confirmation !== "yes")
+            fail(403, "Administrator confirmation required");
+          await verifyCurrent(
+            req,
+            u,
+            b.current_admin_password,
+            403,
+            "Administrator confirmation required",
+          );
+          review = text(b.reason, 300);
+        }
         if (!s.passwordValid(b.password))
           fail(400, "Initial password must contain 12–128 characters");
         const hash = await s.hashPassword(b.password);
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           const r = await one(
             c,
             "INSERT INTO users(institution_id,name,email,role,password_hash,campus_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
@@ -510,14 +652,18 @@ async function handler(req, res) {
               b.identifier ? text(b.identifier, 48) : null,
             ],
           );
-          await audit(c, u, action, { user: r.id });
+          await audit(c, u, action, {
+            user: r.id,
+            role: b.role,
+            ...(review ? { reason: review } : {}),
+          });
           return r;
         });
         break;
       }
       case "module.create": {
         roles(u, "admin");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           await one(
             c,
             "SELECT id FROM users WHERE id=$1 AND institution_id=$2 AND role='lecturer' AND active",
@@ -543,14 +689,30 @@ async function handler(req, res) {
 
       case "session.create": {
         roles(u, "admin", "lecturer");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           await teachingAccess(c, u, b.module);
-          await one(c, "SELECT id FROM modules WHERE id=$1 FOR SHARE", [
+          await one(c, "SELECT id FROM modules WHERE id=$1 FOR UPDATE", [
             b.module,
           ]);
           const kind = b.kind || "Lecture";
           if (!require("../lib/campus").types.includes(kind))
             fail(400, "Unknown activity");
+          const overlapping =
+            (
+              await c.query(
+                "SELECT 1 FROM class_sessions WHERE module_id=$1 AND kind=$2 AND NOT cancelled AND closed_at IS NULL AND ends_at>now() LIMIT 1",
+                [b.module, kind],
+              )
+            ).rowCount > 0;
+          let parallelReason = null;
+          if (overlapping) {
+            if (
+              !require("../lib/provisioning").parallelSessionsApproved(u) ||
+              b.confirm_parallel !== "yes"
+            )
+              fail(409, "An active class already exists for this activity");
+            parallelReason = text(b.parallel_reason, 300);
+          }
           const rule = (
             await c.query(
               "SELECT * FROM teaching_rules WHERE module_id=$1 AND kind=$2",
@@ -580,24 +742,28 @@ async function handler(req, res) {
               "UPDATE timetable SET session_id=$1 WHERE id=$2 AND module_id=$3 AND session_id IS NULL AND (kind IS NULL OR kind=$4) RETURNING id",
               [r.id, id(b.slot), b.module, kind],
             );
-          await audit(c, u, action, r);
+          await audit(c, u, action, {
+            ...r,
+            ...(parallelReason ? { parallelReason } : {}),
+          });
           return r;
         });
         break;
       }
       case "session.close": {
         roles(u, "admin", "lecturer");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           await one(
             c,
-            "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id WHERE s.id=$1 AND m.institution_id=$2 AND ($3='admin' OR m.lecturer_id=$4 OR EXISTS(SELECT 1 FROM duties d WHERE d.module_id=m.id AND d.staff_id=$4 AND d.duty='Tutor'))",
+            "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id WHERE s.id=$1 AND m.institution_id=$2 AND ($3='admin' OR m.lecturer_id=$4 OR EXISTS(SELECT 1 FROM duties d WHERE d.module_id=m.id AND d.staff_id=$4 AND d.duty='Tutor')) FOR UPDATE OF s",
             [id(b.session), u.institution_id, u.role, u.id],
           );
-          await c.query(
-            "UPDATE class_sessions SET closed_at=COALESCE(closed_at,now()) WHERE id=$1",
+          const closed = await c.query(
+            "UPDATE class_sessions SET closed_at=now() WHERE id=$1 AND closed_at IS NULL AND NOT cancelled RETURNING id",
             [b.session],
           );
-          await audit(c, u, action, { session: b.session });
+          if (closed.rowCount)
+            await audit(c, u, action, { session: b.session });
           return { ok: true };
         });
         break;
@@ -609,9 +775,10 @@ async function handler(req, res) {
           "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id WHERE s.id=$1 AND m.institution_id=$2 AND ($3='admin' OR m.lecturer_id=$4 OR EXISTS(SELECT 1 FROM duties d WHERE d.module_id=m.id AND d.staff_id=$4 AND d.duty='Tutor'))",
           [id(b.session), u.institution_id, u.role, u.id],
         );
-        if (a.closed_at || new Date(a.ends_at) <= new Date())
+        if (a.cancelled || a.closed_at || new Date(a.ends_at) <= new Date())
           fail(409, "Session is closed");
-        const token = s.qrToken(a.id, a.secret);
+        const now = Date.now();
+        const token = s.qrToken(a.id, a.secret, now);
         const stat = await one(
           c,
           "SELECT count(*)::int enrolled,count(*) FILTER(WHERE status IN ('present','late'))::int attended FROM class_results WHERE session_id=$1",
@@ -621,21 +788,29 @@ async function handler(req, res) {
           ...stat,
           token,
           image: await QR.toDataURL(token, { width: 340, margin: 2 }),
-          expires_in: 30 - (Math.floor(Date.now() / 1000) % 30),
+          expires_in: Math.max(
+            1,
+            Math.min(
+              30 - (Math.floor(now / 1000) % 30),
+              Math.ceil((new Date(a.ends_at).getTime() - now) / 1000),
+            ),
+          ),
         };
         break;
       }
       case "checkin": {
         roles(u, "student");
         const token = text(b.token, 220);
-        const sid = id(token.split(".")[0]);
-        out = await tx(async (c) => {
+        const sid = token.split(".")[0];
+        if (!s.uuid(sid))
+          fail(400, "QR expired or invalid; scan the current code");
+        out = await authTx(async (c) => {
           const a = await one(
             c,
             "SELECT s.* FROM class_sessions s JOIN modules m ON m.id=s.module_id JOIN roster_members e ON e.session_id=s.id WHERE s.id=$1 AND e.student_id=$2 AND m.institution_id=$3 FOR SHARE OF s",
             [sid, u.id, u.institution_id],
           );
-          if (a.closed_at || new Date(a.ends_at) <= new Date())
+          if (a.cancelled || a.closed_at || new Date(a.ends_at) <= new Date())
             fail(409, "Session is closed");
           if (!s.verifyQR(token, a.id, a.secret))
             fail(400, "QR expired or invalid; scan the current code");
@@ -663,7 +838,7 @@ async function handler(req, res) {
         out = {
           roster: await rows(
             c,
-            "SELECT u.id,u.name,u.email,u.campus_id,a.recorded_at::text stamp,a.status IS NOT NULL AS recorded,COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<now() THEN 'absent' ELSE 'pending' END) status FROM roster_members e JOIN users u ON u.id=e.student_id JOIN class_sessions s ON s.id=e.session_id LEFT JOIN attendance a ON a.student_id=u.id AND a.session_id=s.id WHERE s.id=$1 ORDER BY u.name",
+            "SELECT u.id,u.name,u.email,u.campus_id,a.recorded_at::text stamp,a.status IS NOT NULL AS recorded,CASE WHEN s.cancelled THEN 'cancelled' ELSE COALESCE(a.status,CASE WHEN s.closed_at IS NOT NULL OR s.ends_at<=now() THEN 'absent' ELSE 'pending' END) END status FROM roster_members e JOIN users u ON u.id=e.student_id JOIN class_sessions s ON s.id=e.session_id LEFT JOIN attendance a ON a.student_id=u.id AND a.session_id=s.id WHERE s.id=$1 ORDER BY u.name",
             [a.id],
           ),
         };
@@ -678,13 +853,14 @@ async function handler(req, res) {
         if (!["present", "late", "absent", "excused"].includes(b.status))
           fail(400, "Invalid status");
         const ids = b.marks.map((mark) => id(mark?.id));
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           await classAccess(c, u, session);
-          await one(
+          const locked = await one(
             c,
-            "SELECT id FROM class_sessions WHERE id=$1 AND NOT cancelled FOR UPDATE",
+            "SELECT id,cancelled FROM class_sessions WHERE id=$1 FOR UPDATE",
             [session],
           );
+          if (locked.cancelled) fail(409, "Cancelled class");
           const before = await rows(
             c,
             `SELECT r.student_id id,r.status,a.recorded_at::text stamp
@@ -729,7 +905,7 @@ async function handler(req, res) {
         roles(u, "admin", "lecturer");
         if (!["present", "late", "absent", "excused"].includes(b.status))
           fail(400, "Invalid status");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           const a = await classAccess(c, u, b.session);
           if (a.cancelled) fail(409, "Cancelled class");
           const old = await lockMark(c, a.id, id(b.student));
@@ -751,7 +927,7 @@ async function handler(req, res) {
       }
       case "absence": {
         roles(u, "student");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           const a = await one(
             c,
             "SELECT s.id FROM class_sessions s JOIN roster_members e ON e.session_id=s.id JOIN modules m ON m.id=s.module_id WHERE s.id=$1 AND e.student_id=$2 AND m.institution_id=$3",
@@ -773,7 +949,7 @@ async function handler(req, res) {
         roles(u, "admin", "lecturer");
         if (!["approved", "rejected"].includes(b.status))
           fail(400, "Invalid decision");
-        out = await tx(async (c) => {
+        out = await authTx(async (c) => {
           const r = await one(
             c,
             "SELECT r.* FROM absence_requests r JOIN class_sessions s ON s.id=r.session_id JOIN modules m ON m.id=s.module_id WHERE r.id=$1 AND m.institution_id=$2 AND ($3='admin' OR m.lecturer_id=$4) AND r.status='pending' FOR UPDATE OF r",
@@ -808,7 +984,7 @@ async function handler(req, res) {
         break;
       }
       default:
-        out = await tx((c) =>
+        out = await authTx((c) =>
           require("../lib/campus").campus(c, u, b, {
             text,
             id,
